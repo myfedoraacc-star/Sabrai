@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<link rel="manifest" href="manifest.json">
+<title>Sabr</title>
+<style>
+@font-face { font-family: "Amiri Quran"; src: url("fonts/AmiriQuran-Regular.ttf") format("truetype"); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #111; color: #eee; font-family: system-ui, sans-serif; }
+button, input { font: inherit; }
+.screen { display: none; min-height: 100%; flex-direction: column; }
+.screen.on { display: flex; }
+
+/* home */
+#home { padding: 16px; max-width: 640px; margin: 0 auto; }
+h1 { font-size: 22px; margin: 4px 0 8px; font-weight: 600; }
+.note { font-size: 13px; color: #999; line-height: 1.5; margin: 0 0 14px; }
+#q { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #333; background: #1b1b1b; color: #eee; }
+#list { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.surah { display: flex; justify-content: space-between; align-items: center; width: 100%; text-align: left;
+  padding: 12px; border-radius: 10px; border: 1px solid #262626; background: #181818; color: #eee; cursor: pointer; }
+.surah small { color: #888; display: block; font-size: 12px; }
+.surah .n { color: #d4a84b; min-width: 36px; font-variant-numeric: tabular-nums; }
+
+/* practice */
+#practice { padding: 0; }
+.bar { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #222; }
+.bar .title { flex: 1; min-width: 0; }
+.bar .title b { display: block; font-size: 15px; }
+.bar .title small { color: #888; font-size: 12px; }
+.ghost { background: #1d1d1d; color: #ddd; border: 1px solid #333; border-radius: 8px; padding: 8px 10px; cursor: pointer; }
+#text { flex: 1; overflow-y: auto; padding: 18px 16px 120px; direction: rtl; text-align: right;
+  font-family: "Amiri Quran", serif; font-size: 30px; line-height: 2.2; }
+.w { color: #5c5c5c; transition: color .15s, background .15s; padding: 0 1px; border-radius: 4px; }
+.w.s-ok { color: #fff; }
+.w.s-near { color: #fff; text-decoration: underline dotted #f5b335; text-underline-offset: 6px; }
+.w.s-wrong { color: #ff6b6b; text-decoration: underline solid #e5484d; text-underline-offset: 6px; }
+.w.s-peek { color: #8fb8ff; font-style: italic; }
+.w.live { color: #fff; text-shadow: 0 0 10px rgba(255,255,255,.5); }
+.w.cur { background: rgba(212,168,75,.22); color: #d4a84b; }
+.w.cur.s-ok, .w.cur.s-near, .w.cur.s-wrong, .w.cur.s-peek { color: inherit; }
+.mark { color: #d4a84b; font-size: 20px; margin: 0 6px; font-family: system-ui, sans-serif; }
+#text.hide .w:not(.s-ok):not(.s-near):not(.s-wrong):not(.s-peek):not(.live):not(.cur) { color: transparent; background: rgba(255,255,255,.07); }
+#text.hide .w.cur:not(.s-ok):not(.s-near):not(.s-wrong):not(.s-peek) { color: transparent; background: rgba(212,168,75,.3); }
+.dock { position: sticky; bottom: 0; background: #111; border-top: 1px solid #222; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
+#status { font-size: 13px; color: #aaa; min-height: 18px; margin-bottom: 8px; text-align: center; }
+.row { display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; }
+#mic { width: 76px; height: 76px; border-radius: 50%; border: none; background: #d4a84b; color: #111; font-size: 15px; font-weight: 600; cursor: pointer; }
+#mic.on { background: #e5484d; color: #fff; }
+.toggle-on { border-color: #d4a84b; color: #d4a84b; }
+.limits { font-size: 12px; color: #777; line-height: 1.5; padding: 0 16px 8px; }
+</style>
+</head>
+<body>
+
+<section id="home" class="screen on">
+  <h1>Sabr</h1>
+  <p class="note">Recite from memory and see which words slipped. Type a surah name or number, or <b>2:255</b> for a specific ayah.</p>
+  <input id="q" placeholder="Search surah, number, or 2:255" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <p class="note" style="margin-top:14px">
+    <b>Privacy:</b> while you recite, your browser's speech recognition sends the audio to its speech service
+    (on Android this is usually Google). Sabr itself stores nothing and has no account. This is different from the
+    terminal version, which runs fully offline.
+  </p>
+  <p class="note">To put it on your home screen: in Brave, open the menu and choose <b>Add to Home screen</b>.</p>
+  <div id="list"></div>
+</section>
+
+<section id="practice" class="screen">
+  <div class="bar">
+    <button class="ghost" id="back">Back</button>
+    <div class="title"><b id="sname"></b><small id="smean"></small></div>
+    <small id="where" style="color:#888"></small>
+  </div>
+  <div id="text"></div>
+  <div class="limits">Compares letters only. It does not hear wrong vowels (harakat) or tajweed, and speech recognition can mishear you. It does not replace reciting to a teacher.</div>
+  <div class="dock">
+    <div id="status"></div>
+    <div class="row">
+      <button class="ghost" id="prev">← Ayah</button>
+      <button id="mic">Start</button>
+      <button class="ghost" id="next">Ayah →</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="ghost" id="hideBtn">Hide text</button>
+      <button class="ghost" id="peek">Peek</button>
+      <button class="ghost" id="restart">Restart</button>
+    </div>
+  </div>
+</section>
+
+<script>
+/* ---------- text ---------- */
+const OPENINGS_RAW = ["أعوذ بالله من الشيطان الرجيم", "بسم الله الرحمن الرحيم"];
+function plain(s) {
+  s = s.replace(/\u0670/g, "ا").replace(/ٱ/g, "ا").replace(/[^\u0621-\u064A]/g, "").replace(/ـ/g, "");
+  const map = { "أ": "ا", "إ": "ا", "آ": "ا", "ى": "ي", "ؤ": "و", "ئ": "ي", "ة": "ه" };
+  return s.replace(/[أإآىؤئة]/g, c => map[c]).replace(/ء/g, "");
+}
+const OPENINGS = OPENINGS_RAW.map(plain);
+
+/* ---------- matching (port of sabr.py) ---------- */
+// LCS-based similarity, an approximation of difflib's ratio.
+function ratio(a, b) {
+  if (!a.length && !b.length) return 1;
+  const n = a.length, m = b.length;
+  let prev = new Array(m + 1).fill(0);
+  for (let i = 1; i <= n; i++) {
+    const cur = new Array(m + 1).fill(0);
+    for (let j = 1; j <= m; j++)
+      cur[j] = a[i - 1] === b[j - 1] ? prev[j - 1] + 1 : Math.max(prev[j], cur[j - 1]);
+    prev = cur;
+  }
+  return 2 * prev[m] / (n + m);
+}
+
+function dropOpenings(heard, phrases) {
+  for (const phrase of phrases) {
+    let best = [0, 0];
+    for (let k = 1; k <= heard.length; k++) {
+      const r = ratio(heard.slice(0, k).join(""), phrase);
+      if (r > best[0] || (r === best[0] && k > best[1])) best = [r, k];
+    }
+    if (best[0] >= 0.8) heard = heard.slice(best[1]);
+  }
+  return heard;
+}
+
+function align(heard, words, pos, ayah, back = 12, ahead = 300) {
+  const lo = Math.max(0, pos - back);
+  const ref = [], owner = [], starts = new Map();
+  let p0 = 0;
+  for (let w = lo; w < words.length; w++) {
+    if (w === pos) p0 = ref.length;
+    if (ref.length > p0 + heard.length + ahead && w > pos) break;
+    starts.set(ref.length, w);
+    for (const ch of words[w]) { ref.push(ch); owner.push(w); }
+  }
+  const n = heard.length, m = ref.length;
+  if (!n || !m || pos >= words.length) return null;
+  const INF = 1e6;
+  let row = new Array(m + 1).fill(INF);
+  for (const [j, w] of starts) {
+    const leap = (w > 0 && ayah[w] !== ayah[w - 1]) ? 3.5 + (j - p0) / 40 : 8 + (j - p0) / 10;
+    row[j] = j === p0 ? 0 : j < p0 ? 1.5 : Math.min(j - p0, leap);
+  }
+  const rows = [row];
+  for (const h of heard) {
+    const prev = row;
+    row = [row[0] + 1];
+    for (let j = 1; j <= m; j++)
+      row.push(Math.min(prev[j - 1] + (h !== ref[j - 1] ? 1 : 0), prev[j] + 1, row[j - 1] + 1));
+    rows.push(row);
+  }
+  let end = 0;
+  for (let k = 1; k <= m; k++) if (row[k] < row[end]) end = k;
+  let j = end, i = n, hits = 0;
+  const errs = {};
+  const add = w => { errs[w] = (errs[w] || 0) + 1; };
+  while (i > 0) {
+    const here = rows[i][j];
+    if (j && here === rows[i - 1][j - 1] + (heard[i - 1] !== ref[j - 1] ? 1 : 0)) {
+      if (heard[i - 1] === ref[j - 1]) hits++; else add(owner[j - 1]);
+      i--; j--;
+    } else if (j && here === rows[i][j - 1] + 1) {
+      add(owner[j - 1]); j--;
+    } else {
+      add(starts.has(j) ? owner[Math.min(j, m - 1)] : owner[Math.max(j - 1, 0)]);
+      i--;
+    }
+  }
+  if (hits < n * 0.55 || end <= j) return null;
+  const first = owner[j], last = owner[end - 1];
+  let tail = 0;
+  for (let k = end; k < m; k++) if (owner[k] === last) tail++;
+  errs[last] = (errs[last] || 0) + tail;
+  return { first, last, errs, complete: !tail };
+}
+
+const OK = "ok", NEAR = "near", WRONG = "wrong", PEEK = "peek";
+
+class Session {
+  constructor(surah, no, ayahNo = 1) {
+    this.no = no;
+    this.shown = []; this.words = []; this.ayah = [];
+    surah.ayahs.forEach((ws, a) => ws.forEach(([shown, spoken]) => {
+      this.shown.push(shown); this.words.push(plain(spoken)); this.ayah.push(a + 1);
+    }));
+    this.start = this.pos = this.ayah.indexOf(ayahNo);
+    this.state = {}; this.slips = new Set(); this.live = new Set();
+    this.openings = (no === 1 && ayahNo === 1) ? OPENINGS.slice(0, 1) : OPENINGS;
+  }
+  get done() { return this.pos >= this.words.length; }
+  _align(text) {
+    let heard = text.split(/\s+/).map(plain).filter(Boolean);
+    if (!Object.keys(this.state).length) heard = dropOpenings(heard, this.openings);
+    return [heard, align(heard.join(""), this.words, this.pos, this.ayah)];
+  }
+  preview(text) {
+    const [, hit] = this._align(text);
+    this.live = new Set();
+    if (hit) for (let w = hit.first; w <= hit.last; w++)
+      if (w >= this.pos && !hit.errs[w]) this.live.add(w);
+  }
+  commit(text, cut = false) {
+    this.live = new Set();
+    const [heard, hit] = this._align(text);
+    if (!heard.length) return true;
+    if (!hit) return false;
+    let { first, last, errs } = hit;
+    if (cut && errs[last]) last--;
+    for (let w = this.pos; w < first; w++) this._mark(w, WRONG);
+    for (let w = first; w <= last; w++) {
+      const bad = (errs[w] || 0) / this.words[w].length;
+      this._mark(w, !bad ? OK : bad <= 0.34 ? NEAR : WRONG);
+    }
+    this.pos = Math.max(this.pos, last + 1);
+    return true;
+  }
+  _mark(w, st) {
+    if (w < this.pos) { if (st === OK) this.state[w] = OK; return; }  // a repeat can fix a word, never spoil one
+    this.state[w] = st;
+    if (st === WRONG || st === PEEK) this.slips.add(w);
+  }
+  peek() { if (!this.done) { this._mark(this.pos, PEEK); this.pos++; } }
+  jump(step) {
+    const here = this.ayah[Math.min(this.pos, this.ayah.length - 1)];
+    const target = Math.min(Math.max(here + step, 1), this.ayah[this.ayah.length - 1]);
+    this.pos = this.ayah.indexOf(target); this.live = new Set();
+    for (const k of Object.keys(this.state)) if (+k >= this.pos) delete this.state[k];
+    this.slips = new Set([...this.slips].filter(w => w < this.pos));
+  }
+}
+
+/* ---------- app ---------- */
+let Q = null, sess = null, rec = null, listening = false;
+const $ = id => document.getElementById(id);
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let wordEls = [];
+
+function show(id) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id));
+  window.scrollTo(0, 0);
+}
+function say(t) { $("status").textContent = t; }
+
+function renderList(q) {
+  q = q.trim();
+  const list = $("list"); list.innerHTML = "";
+  const m = q.match(/^(\d+)\s*:\s*(\d+)$/);
+  if (m && Q[+m[1] - 1]) { openSurah(+m[1], +m[2]); return; }
+  const items = Q.map((s, i) => ({ s, no: i + 1 })).filter(({ s, no }) => {
+    if (!q) return true;
+    if (/^\d+$/.test(q)) return no === +q;
+    const t = q.toLowerCase();
+    return s.name.toLowerCase().includes(t) || s.meaning.toLowerCase().includes(t);
+  });
+  for (const { s, no } of items) {
+    const b = document.createElement("button");
+    b.className = "surah";
+    b.innerHTML = `<span><span class="n">${no}</span> ${s.name}<small>${s.meaning} · ${s.ayahs.length} ayahs</small></span>`;
+    b.onclick = () => openSurah(no, 1);
+    list.appendChild(b);
+  }
+}
+
+function openSurah(no, ayah = 1) {
+  stopListening();
+  sess = new Session(Q[no - 1], no, ayah);
+  $("sname").textContent = `${no}. ${Q[no - 1].name}`;
+  $("smean").textContent = Q[no - 1].meaning;
+  renderText();
+  show("practice");
+  update();
+  say("Tap Start, then recite. Tap again to pause.");
+}
+
+function renderText() {
+  const box = $("text"); box.innerHTML = ""; wordEls = [];
+  let lastAyah = 0;
+  sess.shown.forEach((word, i) => {
+    if (sess.ayah[i] !== lastAyah && i > 0) {
+      const mk = document.createElement("span"); mk.className = "mark"; mk.textContent = "﴿" + sess.ayah[i - 1] + "﴾";
+      box.appendChild(mk);
+    }
+    lastAyah = sess.ayah[i];
+    const sp = document.createElement("span");
+    sp.className = "w"; sp.dataset.i = i; sp.textContent = word + " ";
+    box.appendChild(sp); wordEls.push(sp);
+  });
+  if (sess.shown.length) {
+    const mk = document.createElement("span"); mk.className = "mark"; mk.textContent = "﴿" + sess.ayah[sess.ayah.length - 1] + "﴾";
+    box.appendChild(mk);
+  }
+}
+
+function update() {
+  wordEls.forEach((el, i) => {
+    const st = sess.state[i];
+    el.className = "w" + (st ? " s-" + st : "") + (i === sess.pos ? " cur" : "") + (sess.live.has(i) ? " live" : "");
+  });
+  const cur = wordEls[Math.min(sess.pos, wordEls.length - 1)];
+  if (cur && !sess.done) cur.scrollIntoView({ block: "center" });
+  $("where").textContent = `Ayah ${sess.ayah[Math.min(sess.pos, sess.ayah.length - 1)]}`;
+  if (sess.done) say("Finished this surah.");
+}
+
+function toggleListen() {
+  if (!SR) { say("Speech recognition is not available in this browser. Try Chrome on Android."); return; }
+  listening ? stopListening() : startListening();
+}
+
+function startListening() {
+  rec = new SR();
+  rec.lang = "ar-SA";
+  rec.continuous = true;
+  rec.interimResults = true;
+  rec.onresult = e => {
+    let interim = "", finalText = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript + " ";
+      if (e.results[i].isFinal) finalText += t; else interim += t;
+    }
+    if (sess.done) return;
+    if (finalText.trim()) {
+      if (!sess.commit(finalText)) say("Heard you, but could not match it. Try again.");
+      else say("Listening…");
+    } else if (interim.trim()) sess.preview(interim);
+    update();
+  };
+  rec.onerror = e => {
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") { say("Microphone permission was denied."); stopListening(); }
+  };
+  rec.onend = () => { if (listening) { try { rec.start(); } catch (_) { stopListening(); } } };  // Chrome ends sessions on silence
+  listening = true;
+  $("mic").textContent = "Pause"; $("mic").classList.add("on");
+  try { rec.start(); say("Listening… recite the ayah."); } catch (_) { stopListening(); }
+}
+
+function stopListening() {
+  listening = false;
+  if (rec) { try { rec.onend = null; rec.stop(); } catch (_) {} }
+  $("mic").textContent = "Start"; $("mic").classList.remove("on");
+  if (sess) { sess.live = new Set(); update(); }
+}
+
+/* ---------- wiring ---------- */
+$("q").addEventListener("input", e => renderList(e.target.value));
+$("back").onclick = () => { stopListening(); show("home"); };
+$("mic").onclick = toggleListen;
+$("prev").onclick = () => { sess.jump(-1); update(); };
+$("next").onclick = () => { sess.jump(1); update(); };
+$("peek").onclick = () => { sess.peek(); update(); };
+$("restart").onclick = () => { stopListening(); openSurah(sess.no, sess.ayah[sess.start]); };
+$("hideBtn").onclick = () => {
+  const t = $("text").classList.toggle("hide");
+  $("hideBtn").textContent = t ? "Show text" : "Hide text";
+  $("hideBtn").classList.toggle("toggle-on", t);
+};
+
+fetch("quran.json").then(r => r.json()).then(d => { Q = d.surahs; renderList(""); })
+  .catch(() => { $("list").textContent = "Could not load the Quran text. Check your connection and reload."; });
+</script>
+</body>
+</html>
