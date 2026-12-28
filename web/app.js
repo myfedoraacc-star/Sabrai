@@ -13,8 +13,8 @@ const waiting = new Map();
 let ready = false, loading = false, nextId = 1;
 
 worker.onmessage = ({ data }) => {
-  if (data.loaded) { $('model-bar').value = data.loaded; return; }
-  if (data.ready) { ready = true; loading = false; $('model').hidden = true; setTimeout(() => finder ||= new Finder(quran)); navigator.storage?.persist?.(); note(''); paint(); return; }
+  if (data.loaded) { $('model-bar').value = data.loaded; if (screen !== 'pick') note(`Downloading the speech model: ${Math.round(data.loaded * 100)}%`); return; }
+  if (data.ready) { ready = true; loading = false; $('model').hidden = true; setTimeout(() => finder ||= new Finder(quran)); navigator.storage?.persist?.(); note(screen === 'pick' ? '' : 'Speech model ready. Tap Recite.'); paint(); return; }
   if (data.id) { waiting.get(data.id)(data); waiting.delete(data.id); return; }
   modelFailed(data.error);
 };
@@ -23,6 +23,7 @@ function modelFailed(why) {
   loading = false; $('model').hidden = false; $('model-bar').hidden = true; $('get-model').disabled = false;
   $('get-model').textContent = 'Try again';
   $('model-text').textContent = `The speech model did not load (${why}). Check your connection and free space, then try again.`;
+  if (screen !== 'pick') note(`The speech model did not load (${why}). Tap Recite to try again.`);
 }
 function loadModel(text) {
   if (ready || loading) return;
@@ -48,7 +49,8 @@ let queue = Promise.resolve(), pending = 0;
 /** Opens the microphone; final(text, cut) runs in order after each pause, live(text) in between. */
 async function listen(live, final) {
   if (!ready) {
-    note(loading ? 'Still loading the speech model, one moment.' : 'Go back and download the speech model first.'); return;
+    loadModel('Downloading the speech model. Keep this page open.');       // no model, no microphone: fetch it now
+    note('Getting the speech model ready (36 MB, the first time only). Wait, then tap Recite again.'); return;
   }
   if (stopMic || opening) return;
   opening = true; note('');
