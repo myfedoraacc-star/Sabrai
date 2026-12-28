@@ -5,10 +5,14 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.util.Base64;
 import android.view.WindowManager;
 import android.webkit.*;
 import java.io.IOException;
+import java.nio.*;
 import java.util.*;
+import java.util.concurrent.*;
+import org.json.*;
 
 /** A WebView showing the web app, whose files are packed inside the APK. */
 public class MainActivity extends Activity {
@@ -16,6 +20,9 @@ public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private WebView web;
     private PermissionRequest waiting;
+    private Engine engine;
+    // one queue per model, so a slow harakat check never holds up the live words
+    private final Map<String, ExecutorService> queues = new HashMap<>();
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -24,6 +31,10 @@ public class MainActivity extends Activity {
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setMediaPlaybackRequiresUserGesture(false);
+        engine = new Engine(getFilesDir());
+        queues.put("live", Executors.newSingleThreadExecutor());
+        queues.put("harakat", Executors.newSingleThreadExecutor());
+        web.addJavascriptInterface(new Speech(), "SabrNative");
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 if (!HOST.equals(r.getUrl().getHost())) return null;        // the model download goes to the network
@@ -56,6 +67,55 @@ public class MainActivity extends Activity {
         });
         setContentView(web);
         web.loadUrl("https://" + HOST + "/index.html");
+    }
+
+    /** What the page can ask for. Only the app's own pages are ever loaded in this WebView. */
+    private class Speech {
+        @JavascriptInterface public boolean has(String name) { return engine.has(name); }
+
+        @JavascriptInterface public void load(String name) {
+            queue(name, null, reply -> {
+                engine.load(name, done -> send(name, "loaded", done));
+                reply.put("ready", true);
+            });
+        }
+
+        @JavascriptInterface public void run(String name, int id, String features, int frames) {
+            queue(name, id, reply -> {
+                Engine.Output out = engine.run(name, Base64.decode(features, Base64.DEFAULT), frames);
+                ByteBuffer bytes = ByteBuffer.allocate(out.data.length * 4).order(ByteOrder.LITTLE_ENDIAN);
+                bytes.asFloatBuffer().put(out.data);
+                reply.put("data", Base64.encodeToString(bytes.array(), Base64.NO_WRAP));
+                reply.put("dims", new JSONArray(out.dims));
+                reply.put("len", out.length);
+            });
+        }
+    }
+
+    private interface Job { void run(JSONObject reply) throws Exception; }
+
+    private void queue(String name, Integer id, Job job) {
+        ExecutorService queue = queues.get(name);
+        if (queue == null) return;
+        queue.execute(() -> {
+            JSONObject reply = new JSONObject();
+            try {
+                reply.put("m", name);
+                if (id != null) reply.put("rid", (int) id);
+                job.run(reply);
+            } catch (Throwable e) {                    // includes running out of memory: tell the page
+                try { reply.put("error", String.valueOf(e.getMessage() != null ? e.getMessage() : e)); } catch (JSONException ignored) { }
+            }
+            deliver(reply);
+        });
+    }
+
+    private void send(String name, String key, double value) {
+        try { deliver(new JSONObject().put("m", name).put(key, value)); } catch (JSONException ignored) { }
+    }
+
+    private void deliver(JSONObject reply) {
+        runOnUiThread(() -> web.evaluateJavascript("window.sabrNative && sabrNative(" + reply + ")", null));
     }
 
     private static String type(String path) {

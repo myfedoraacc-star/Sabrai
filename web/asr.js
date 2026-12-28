@@ -145,7 +145,23 @@ export function decode(logProbs, width) {
 }
 
 let opening;             // a promise, so audio sent while the model is still opening waits for it
+
+// In the Android app the model runs natively: the page passes the features on and returns the answer.
+const answers = new Map();
+let asked = 0;
+const native = () => ({
+  outputNames: ['log_probs', 'log_probs_len'],
+  run: feeds => new Promise((done, fail) => {
+    const rid = ++asked, x = (feeds.x || feeds.features).data;
+    answers.set(rid, r => r.error ? fail(new Error(r.error)) : done({
+      log_probs: { data: new Float32Array(Uint8Array.from(atob(r.data), c => c.charCodeAt(0)).buffer), dims: r.dims },
+      log_probs_len: { data: [r.len] } }));
+    postMessage({ run: { rid, features: x, frames: x.length / 80 } }, [x.buffer]);
+  }),
+});
 self.onmessage = async ({ data }) => {
+  if (data.native) { harakat = data.native === 'harakat'; opening = native(); return; }
+  if (data.output) { answers.get(data.output.rid)(data.output); answers.delete(data.output.rid); return; }
   try {
     if (data.load) {
       harakat = data.load === 'harakat';

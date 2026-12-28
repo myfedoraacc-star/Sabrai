@@ -8,7 +8,30 @@ let stopMic = null, segmenter = null, wake = null, opening = false;
 const note = t => { $('note').textContent = t; };
 
 // ---------------------------------------------------------------- speech model
-const worker = new Worker(new URL('./asr.js', import.meta.url), { type: 'module' });
+// In the Android app a native engine runs the models (several cores, much faster). In a browser the worker does.
+const native = window.SabrNative, natives = new Map();
+window.sabrNative = r => natives.get(r.m)?.(r);
+function base64(floats) {
+  const b = new Uint8Array(floats.buffer, floats.byteOffset, floats.byteLength);
+  let s = '';
+  for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768));
+  return btoa(s);
+}
+/** A worker for one model ('live' or 'harakat'). Natively it only makes the features and reads the answer. */
+function speechWorker(name) {
+  const w = new Worker(new URL('./asr.js', import.meta.url), { type: 'module' });
+  if (!native) return w;
+  const shim = {
+    postMessage: (m, transfer) => m.load ? native.load(name) : w.postMessage(m, transfer || []),
+    terminate: () => { w.terminate(); natives.delete(name); },
+  };
+  w.postMessage({ native: name });
+  w.onerror = e => shim.onerror?.(e);
+  w.onmessage = ({ data }) => data.run ? native.run(name, data.run.rid, base64(data.run.features), data.run.frames) : shim.onmessage({ data });
+  natives.set(name, r => r.rid ? w.postMessage({ output: r }) : shim.onmessage({ data: r }));
+  return shim;
+}
+const worker = speechWorker('live');
 const waiting = new Map();
 let ready = false, loading = false, nextId = 1;
 
@@ -60,7 +83,7 @@ function loadHarakat(saved = false) {
     $('harakat').hidden = false; $('harakat-bar').hidden = true; $('get-harakat').disabled = false; $('get-harakat').hidden = false; $('get-harakat').textContent = 'Try again';
     $('harakat-text').textContent = `Harakat checking is off: ${why}`;
   };
-  checker = new Worker(new URL('./asr.js', import.meta.url), { type: 'module' });
+  checker = speechWorker('harakat');
   checker.onerror = e => failed(e.message || 'it could not start');
   checker.onmessage = ({ data }) => {
     if (data.loaded) { $('harakat-bar').value = data.loaded; return; }
@@ -333,9 +356,14 @@ async function start() {
   paintPick(); paintWhen();
   const saved = await caches.open('sabr-model').then(c => c.keys()).catch(() => []);
   caches.delete('transformers-cache');               // the first version's model
-  if (saved.some(k => !k.url.includes(HARAKAT_URL))) loadModel('Loading the speech model.');
+  const has = name => native ? native.has(name) : saved.some(k => k.url.includes(HARAKAT_URL) === (name === 'harakat'));
+  if (native && saved.length) {                      // version 0.4 and older kept models where the engine cannot read them
+    caches.delete('sabr-model');
+    note('This faster version needs the speech models downloaded once more.');
+  }
+  if (has('live')) loadModel('Loading the speech model.');
   else $('model').hidden = false;
-  if (saved.some(k => k.url.includes(HARAKAT_URL))) { $('harakat').hidden = false; $('get-harakat').hidden = true; $('harakat-text').textContent = 'Opening the harakat model.'; loadHarakat(true); }
+  if (has('harakat')) { $('harakat').hidden = false; $('get-harakat').hidden = true; $('harakat-text').textContent = 'Opening the harakat model.'; loadHarakat(true); }
   else $('harakat').hidden = false;
 }
 start().catch(e => note(`Sabr could not start: ${e.message}. Check your connection and reload.`));
