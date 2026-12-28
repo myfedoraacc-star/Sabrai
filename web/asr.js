@@ -28,7 +28,7 @@ async function modelBytes() {
   }
   const sum = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(b => b.toString(16).padStart(2, '0')).join('');
   if (sum !== SHA_M) throw new Error('the download was damaged');
-  await cache?.put(URL_M, new Response(bytes)).catch(() => {});     // no space to keep it: still usable now
+  try { await cache.put(URL_M, new Response(bytes)); } catch { postMessage({ unsaved: true }); }     // still usable now
   return bytes.buffer;
 }
 
@@ -144,14 +144,16 @@ export function decode(logProbs, width) {
   return { words: words.filter(Boolean), sure, frames, probs, width };
 }
 
-let model;
+let opening;             // a promise, so audio sent while the model is still opening waits for it
 self.onmessage = async ({ data }) => {
   try {
     if (data.load) {
       harakat = data.load === 'harakat';
-      model = await ort.InferenceSession.create(await modelBytes(), { executionProviders: ['wasm'] });
+      opening = modelBytes().then(bytes => ort.InferenceSession.create(bytes, { executionProviders: ['wasm'] }));
+      await opening;
       return postMessage({ ready: true });
     }
+    const model = await opening;
     if (harakat) {
       const f = features(data.audio), n = f.length / 80;
       const out = await model.run({ features: new ort.Tensor('float32', f, [1, 80, n]), lengths: new ort.Tensor('int64', [BigInt(n)], [1]) });

@@ -54,7 +54,7 @@ const WORKLET = `registerProcessor('tap', class extends AudioWorkletProcessor {
 export async function openMic(onFrame, onLost) {
   if (!navigator.mediaDevices) throw new Error('This browser gives no microphone access here. Open the https link in Chrome, Brave or Safari.');
   const stream = await navigator.mediaDevices.getUserMedia({
-    audio: { channelCount: 1, echoCancellation: false, noiseSuppression: true, autoGainControl: false } });
+    audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: true } });
   const ctx = new AudioContext({ sampleRate: RATE });
   const stop = () => { stream.getTracks().forEach(t => t.stop()); if (ctx.state !== 'closed') ctx.close(); };
   try {

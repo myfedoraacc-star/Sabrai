@@ -15,6 +15,7 @@ let ready = false, loading = false, nextId = 1;
 worker.onmessage = ({ data }) => {
   if (data.loaded) { $('model-bar').value = data.loaded; if (screen !== 'pick') note(`Downloading the speech model: ${Math.round(data.loaded * 100)}%`); return; }
   if (data.ready) { ready = true; loading = false; $('model').hidden = true; setTimeout(() => finder ||= new Finder(quran)); navigator.storage?.persist?.(); note(screen === 'pick' ? '' : 'Speech model ready. Tap Recite.'); paint(); return; }
+  if (data.unsaved) { note('The speech model could not be saved on this phone, so it will download again next time.'); return; }
   if (data.id) { waiting.get(data.id)(data); waiting.delete(data.id); return; }
   modelFailed(data.error);
 };
@@ -45,24 +46,27 @@ const transcribe = audio => new Promise((done, fail) => {
 
 // The harakat model is large, so it is only fetched when asked for, and runs in its own worker.
 const HARAKAT_URL = 'quran-fastconformer-ctc-ar';
-let checker = null, checkerReady = false, checks = Promise.resolve();
+let checker = null, checkerReady = false, checkerSaved = false, checks = Promise.resolve();
 const unchecked = new Map();                          // session -> phrases still being checked for harakat
-function loadHarakat() {
+const checking = new Map();                           // its own replies, so its failure cannot cancel the live model's
+function loadHarakat(saved = false) {
   if (checker) return;
+  checkerSaved = saved;
   $('get-harakat').disabled = true; $('harakat-bar').hidden = false;
   const failed = why => {
     checker?.terminate(); checker = null; checkerReady = false;
-    for (const done of waiting.values()) done({ error: why });
-    waiting.clear();
-    $('harakat').hidden = false; $('harakat-bar').hidden = true; $('get-harakat').disabled = false; $('get-harakat').textContent = 'Try again';
+    for (const done of checking.values()) done({ error: why });
+    checking.clear(); note(`Harakat checking is off: ${why}`);
+    $('harakat').hidden = false; $('harakat-bar').hidden = true; $('get-harakat').disabled = false; $('get-harakat').hidden = false; $('get-harakat').textContent = 'Try again';
     $('harakat-text').textContent = `Harakat checking is off: ${why}`;
   };
   checker = new Worker(new URL('./asr.js', import.meta.url), { type: 'module' });
   checker.onerror = e => failed(e.message || 'it could not start');
   checker.onmessage = ({ data }) => {
     if (data.loaded) { $('harakat-bar').value = data.loaded; return; }
-    if (data.ready) { checkerReady = true; $('harakat').hidden = true; return; }
-    if (data.id) { waiting.get(data.id)?.(data); waiting.delete(data.id); return; }
+    if (data.unsaved) { note('The harakat model could not be saved on this phone, so it will download again next time.'); return; }
+    if (data.ready) { checkerReady = true; $('harakat').hidden = false; $('get-harakat').hidden = $('harakat-bar').hidden = true; $('harakat-text').textContent = 'Harakat checking is on.'; return; }
+    if (data.id) { checking.get(data.id)?.(data); checking.delete(data.id); return; }
     failed(data.error);
   };
   checker.postMessage({ load: 'harakat' });
@@ -70,16 +74,18 @@ function loadHarakat() {
 $('get-harakat').onclick = () => { $('harakat-text').textContent = 'Downloading the harakat model (174 MB). Keep the app open.'; loadHarakat(); };
 /** Queue the harakat check of one judged phrase; the result updates the page or summary when it arrives. */
 function checkHarakat(s, audio) {
-  if (!checkerReady || !s.heardAt) return;
+  if (!s.heardAt) return;
+  // A saved model still opening takes the phrase too and answers when ready; a first download is too long to wait for.
+  if (!checker || !(checkerReady || checkerSaved)) { s.unheard = true; return; }
   const [first, last] = s.heardAt, id = nextId++;
   unchecked.set(s, (unchecked.get(s) || 0) + 1);
   const heard = new Promise((done, fail) => {
-    waiting.set(id, d => d.error ? fail(new Error(d.error)) : done(d.chars));
+    checking.set(id, d => d.error ? fail(new Error(d.error)) : done(d.chars));
     checker.postMessage({ id, audio }, [audio.buffer]);
   });
   checks = checks.then(() => heard)
     .then(chars => { s.refine(first, compare(chars, s.shown.slice(first, last + 1))); if (s === session) paint(); })
-    .catch(e => note(`Harakat check failed: ${e.message}`))
+    .catch(e => { s.unheard = true; note(`Harakat check failed: ${e.message}`); })
     .finally(() => unchecked.set(s, unchecked.get(s) - 1));
 }
 
@@ -114,7 +120,7 @@ async function listen(live, final) {
       busy = true; tried = now;
       const began = performance.now();
       transcribe(seg.current()).then(t => { if (!pending && seg.speaking) live(t); }).catch(() => {})
-        .finally(() => { busy = false; slow = performance.now() - began > 2500; });   // too slow to help: keep to pauses
+        .finally(() => { busy = false; slow = performance.now() - began > 1200; });   // too slow to help: keep to pauses
     }, () => { hush(); note('The microphone was taken by something else. Tap Recite to go on.'); });
     if (screen !== on) stop(); else stopMic = stop;
   } catch (e) {
@@ -288,6 +294,8 @@ function summarize() {
   $('title').textContent = session.name;
   $('score').textContent = `${clean} of ${judged} words from memory`;
   $('detail').textContent = `${slips} mistake${slips === 1 ? '' : 's'} (${[...session.vowels].filter(w => session.slips.has(w)).length} harakat), ${near} unclear, ${progress.streak}-day streak`;
+  if (session.unheard) $('detail').textContent += '. Harakat were NOT all checked';
+  else if (unchecked.get(session)) $('detail').textContent += '. Still checking harakat';
   $('mistakes').replaceChildren(...session.mistakes().map(([w, kind]) => explain(document.createElement('li'), w, kind)));
   $('slip-title').textContent = slipped.size ? 'Ayahs to revise' : 'Nothing to revise here.';
   const wrong = [...slipped].sort((x, y) => x[0] - y[0]);
@@ -327,7 +335,7 @@ async function start() {
   caches.delete('transformers-cache');               // the first version's model
   if (saved.some(k => !k.url.includes(HARAKAT_URL))) loadModel('Loading the speech model.');
   else $('model').hidden = false;
-  if (saved.some(k => k.url.includes(HARAKAT_URL))) loadHarakat();
+  if (saved.some(k => k.url.includes(HARAKAT_URL))) { $('harakat').hidden = false; $('get-harakat').hidden = true; $('harakat-text').textContent = 'Opening the harakat model.'; loadHarakat(true); }
   else $('harakat').hidden = false;
 }
 start().catch(e => note(`Sabr could not start: ${e.message}. Check your connection and reload.`));
