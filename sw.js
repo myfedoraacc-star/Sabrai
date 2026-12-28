@@ -1,5 +1,5 @@
 // Offline copy of the app, plus the two headers GitHub Pages cannot send (they unlock multi-threading).
-const CACHE = 'sabr-1', BIG = /\/web\/vendor\//;     // bump CACHE when web/vendor changes
+const CACHE = 'sabr-2', BIG = /\/web\/vendor\//;     // bump CACHE when web/vendor changes
 const FILES = ['./', 'web/style.css', 'web/app.js', 'web/match.js', 'web/listen.js', 'web/asr.js', 'web/vendor/ort.js',
   'web/vendor/ort-wasm-simd-threaded.mjs', 'web/vendor/ort-wasm-simd-threaded.wasm', 'web/icon-192.png', 'web/icon-512.png',
   'manifest.webmanifest', 'sabr/quran.json', 'sabr/AmiriQuran-Regular.ttf'];

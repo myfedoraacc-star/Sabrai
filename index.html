@@ -25,10 +25,16 @@
     <progress id="model-bar" max="1" value="0" hidden aria-label="Speech model download"></progress>
     <button id="get-model" class="main">Download speech model</button>
   </section>
+  <section id="harakat" class="card" hidden>
+    <p id="harakat-text">To catch wrong harakat, Sabr needs a second model. It is a 174 MB download, once. Use Wi-Fi.</p>
+    <progress id="harakat-bar" max="1" value="0" hidden aria-label="Harakat model download"></progress>
+    <button id="get-harakat">Download harakat model</button>
+  </section>
   <input id="query" type="search" placeholder="Surah name, number, or 2:255" aria-label="Find a surah" autocomplete="off" autocapitalize="off" spellcheck="false">
   <div class="pair"><button id="search">Find by voice</button><button id="revise">Revise</button></div>
+  <button id="when" class="wide"></button>
   <ul id="surahs" class="rows"></ul>
-  <footer>Quran text: <a href="https://tanzil.net">Tanzil Project</a>, CC BY 3.0. Speech model: <a href="https://huggingface.co/Abdou/quran-asr-small">quran-asr-small</a> by Abdou, MIT. Sabr checks every letter, but it cannot hear wrong vowels or tajweed, so keep reciting to a teacher.</footer>
+  <footer>Quran text: <a href="https://tanzil.net">Tanzil Project</a>, CC BY 3.0. Speech model: <a href="https://huggingface.co/Abdou/quran-asr-small">quran-asr-small</a> by Abdou, MIT. Harakat model: <a href="https://huggingface.co/mrmuminov/quran-fastconformer-ctc-ar">quran-fastconformer-ctc-ar</a>, CC BY 4.0, derived from NVIDIA's model. Sabr can be wrong and does not check tajweed, so keep reciting to a teacher.</footer>
 </main>
 
 <main id="list" hidden><p id="list-lead"></p><ul id="matches" class="rows"></ul></main>
@@ -39,6 +45,8 @@
   <p id="score"></p><p id="detail"></p>
   <ul id="mistakes"></ul>
   <h2 id="slip-title"></h2><ul id="slips" class="rows"></ul>
+  <button id="next-redo" class="main" hidden></button>
+  <button id="redo" class="wide" hidden>Recite the wrong ayahs again</button>
   <button id="again" class="main">Recite again</button>
 </main>
 

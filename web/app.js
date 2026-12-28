@@ -1,4 +1,4 @@
-import { Session, Finder, Heard, Progress, filterSurahs, LETTERS, OK, NEAR, WRONG, PEEK } from './match.js';
+import { Session, Finder, Heard, Progress, filterSurahs, LETTERS, OK, NEAR, WRONG, PEEK, compare } from './match.js';
 import { openMic, Segmenter } from './listen.js';
 
 const $ = id => document.getElementById(id);
@@ -43,6 +43,49 @@ const transcribe = audio => new Promise((done, fail) => {
   worker.postMessage({ id, audio }, [audio.buffer]);
 });
 
+// The harakat model is large, so it is only fetched when asked for, and runs in its own worker.
+const HARAKAT_URL = 'quran-fastconformer-ctc-ar';
+let checker = null, checkerReady = false, checks = Promise.resolve();
+const unchecked = new Map();                          // session -> phrases still being checked for harakat
+function loadHarakat() {
+  if (checker) return;
+  $('get-harakat').disabled = true; $('harakat-bar').hidden = false;
+  const failed = why => {
+    checker?.terminate(); checker = null; checkerReady = false;
+    for (const done of waiting.values()) done({ error: why });
+    waiting.clear();
+    $('harakat').hidden = false; $('harakat-bar').hidden = true; $('get-harakat').disabled = false; $('get-harakat').textContent = 'Try again';
+    $('harakat-text').textContent = `Harakat checking is off: ${why}`;
+  };
+  checker = new Worker(new URL('./asr.js', import.meta.url), { type: 'module' });
+  checker.onerror = e => failed(e.message || 'it could not start');
+  checker.onmessage = ({ data }) => {
+    if (data.loaded) { $('harakat-bar').value = data.loaded; return; }
+    if (data.ready) { checkerReady = true; $('harakat').hidden = true; return; }
+    if (data.id) { waiting.get(data.id)?.(data); waiting.delete(data.id); return; }
+    failed(data.error);
+  };
+  checker.postMessage({ load: 'harakat' });
+}
+$('get-harakat').onclick = () => { $('harakat-text').textContent = 'Downloading the harakat model (174 MB). Keep the app open.'; loadHarakat(); };
+/** Queue the harakat check of one judged phrase; the result updates the page or summary when it arrives. */
+function checkHarakat(s, audio) {
+  if (!checkerReady || !s.heardAt) return;
+  const [first, last] = s.heardAt, id = nextId++;
+  unchecked.set(s, (unchecked.get(s) || 0) + 1);
+  const heard = new Promise((done, fail) => {
+    waiting.set(id, d => d.error ? fail(new Error(d.error)) : done(d.chars));
+    checker.postMessage({ id, audio }, [audio.buffer]);
+  });
+  checks = checks.then(() => heard)
+    .then(chars => { s.refine(first, compare(chars, s.shown.slice(first, last + 1))); if (s === session) paint(); })
+    .catch(e => note(`Harakat check failed: ${e.message}`))
+    .finally(() => unchecked.set(s, unchecked.get(s) - 1));
+}
+
+function paintWhen() { $('when').textContent = `Show mistakes: ${progress.data.when === 'end' ? 'at the end' : 'as you recite'}`; }
+$('when').onclick = () => { progress.data.when = progress.data.when === 'end' ? 'live' : 'end'; progress.save(); paintWhen(); };
+
 // ---------------------------------------------------------------- listening
 let queue = Promise.resolve(), pending = 0;
 
@@ -58,7 +101,8 @@ async function listen(live, final) {
   let busy = false, tried = 0, slow = false;
   const seg = segmenter = new Segmenter((audio, cut) => {
     tried = 0; pending++; paintMic();
-    queue = queue.then(() => transcribe(audio)).then(t => final(t, cut)).catch(e => note(`Could not check that: ${e.message}`))
+    const copy = audio.slice();                        // the live model takes the original
+    queue = queue.then(() => transcribe(audio)).then(t => final(t, cut, copy)).catch(e => note(`Could not check that: ${e.message}`))
       .finally(() => { pending--; paintMic(); });
   });
   try {
@@ -95,6 +139,7 @@ function show(name) {
   screen = name;
   for (const id of ['pick', 'list', 'recite', 'summary']) $(id).hidden = id !== name;
   $('back').hidden = name === 'pick'; $('bar').hidden = name !== 'recite';
+  if (name !== 'recite') $('slip').hidden = true;
   $('back').textContent = name === 'recite' ? 'Finish' : 'Back';
   $('title').textContent = 'Sabr'; $('where').textContent = '';
   if (name === 'pick') paintPick();
@@ -103,7 +148,7 @@ function show(name) {
   scrollTo(0, 0);
 }
 addEventListener('popstate', () => { if (pushed) { pushed = false; back(); } });
-function back() { if (screen === 'recite') finish(); else { hush(); note(''); show('pick'); } }
+function back() { if (screen === 'recite') finish(); else { redo = []; hush(); note(''); show('pick'); } }
 $('back').onclick = back;
 
 function row(ref, label, name, small, end, bad) {
@@ -147,9 +192,11 @@ $('search').onclick = () => {
 };
 
 // ---------------------------------------------------------------- reciting
-function recite(surah, ayah) {
+let redo = [];                                        // wrong ayahs still to be recited again
+function nextRedo() { const [surah, a] = redo.shift(); recite(surah, a, a); }
+function recite(surah, ayah, last) {
   hush(); note('');
-  session = new Session(quran, surah, ayah); hidden = true; asked = null;
+  session = new Session(quran, surah, ayah, last); session.quiet = progress.data.when === 'end'; hidden = true; asked = null;
   const page = document.createDocumentFragment(); spans = []; painted = [];
   for (let w = session.start; w < session.words.length; w++) {
     const s = page.appendChild(document.createElement('span'));
@@ -165,10 +212,11 @@ function recite(surah, ayah) {
 }
 function startReciting() {
   const s = session, mine = () => s === session && screen === 'recite';
-  listen(t => { if (mine()) { asked = null; s.preview(t); paint(); } }, (t, cut) => {
+  listen(t => { if (mine()) { asked = null; s.preview(t); paint(); } }, (t, cut, audio) => {
     if (s !== session) return;
     asked = null;
     const fits = s.commit(t, cut);
+    if (fits) checkHarakat(s, audio);
     if (!mine()) return;
     note(fits ? '' : elsewhere(t)); paint();
     if (s.done) finish();
@@ -188,18 +236,20 @@ function explain(el, w, kind) {
   el.replaceChildren(); el.dataset.kind = kind;
   add(`${session.surah}:${session.ayah[w]}`);
   if (kind === PEEK) add('You peeked at');
-  else if (said) { add(kind === NEAR ? 'Unclear, heard' : 'You said'); add(said, 'said'); add('should be'); }
+  else if (said) { add(kind === NEAR ? 'Unclear, heard' : session.vowels.has(w) ? 'Wrong harakat, you said' : 'You said'); add(said, 'said'); add('should be'); }
   else add('You skipped');
   add(session.shown[w], 'right');
   return el;
 }
 let asked = null;                                    // a marked word the reader tapped
-$('page').onclick = e => { const w = spans.indexOf(e.target); if (session.said.has(w)) { asked = w; paint(); } };
+$('page').onclick = e => { const w = spans.indexOf(e.target); if (!session.quiet && session.said.has(w)) { asked = w; paint(); } };
 function paint() {
   if (screen !== 'recite') return;
   const s = session, here = Math.max(s.pos, ...[...s.live.keys()].map(w => w + 1));
   for (let w = s.start; w < s.words.length; w++) {
-    const state = s.live.get(w) || s.state.get(w), hid = !state && hidden;
+    let state = s.live.get(w) || s.state.get(w);
+    if (s.quiet && (state === WRONG || state === NEAR)) state = OK;        // mistakes wait for the summary
+    const hid = !state && hidden;
     const cls = `w ${state || ''}${hid ? ' hid' : ''}${w === here ? ' here' : ''}`;
     if (painted[w] !== cls) { painted[w] = spans[w].className = cls; hid ? spans[w].setAttribute('aria-hidden', 'true') : spans[w].removeAttribute('aria-hidden'); }
   }
@@ -209,7 +259,7 @@ function paint() {
   $('where').textContent = `${s.surah}:${s.ayah[at]}`;
   $('hide').textContent = hidden ? 'Show text' : 'Hide text';
   const liveSlip = [...s.live].filter(([, v]) => v !== OK).at(-1)?.[0], slip = asked ?? liveSlip ?? s.lastSlip;
-  $('slip').hidden = slip == null || !s.said.has(slip);
+  $('slip').hidden = s.quiet || slip == null || !s.said.has(slip);
   if (!$('slip').hidden) explain($('slip'), slip, s.live.get(slip) || (s.state.get(slip) === OK ? WRONG : s.state.get(slip) || WRONG));
   paintMic();
 }
@@ -222,23 +272,42 @@ async function finish() {
   if (pending) note('Checking your last words.');
   await queue;
   finishing = false; note('');
-  if (!session.state.size) return show('pick');
-  try { progress.record(session); } catch { note('Could not save your progress. The browser storage is full or turned off.'); }
-  const { judged, clean, near, slipped } = session.summary(), slips = session.slips.size;
-  show('summary'); $('title').textContent = session.name;
+  const s = session;
+  if (!s.state.size) { redo = []; return show('pick'); }
+  const save = again => { try { progress.record(s, again); } catch { note('Could not save your progress. The browser storage is full or turned off.'); } };
+  save(false);
+  show('summary'); summarize();
+  if (!unchecked.get(s)) return;
+  note('Checking your harakat.');
+  await checks;
+  save(true);
+  if (session === s && screen === 'summary') { note(''); summarize(); }
+}
+function summarize() {
+  const { judged, clean, near, slipped } = session.summary(), slips = session.slips.size, surah = session.surah;
+  $('title').textContent = session.name;
   $('score').textContent = `${clean} of ${judged} words from memory`;
-  $('detail').textContent = `${slips} mistake${slips === 1 ? '' : 's'}, ${near} unclear, ${progress.streak}-day streak`;
+  $('detail').textContent = `${slips} mistake${slips === 1 ? '' : 's'} (${[...session.vowels].filter(w => session.slips.has(w)).length} harakat), ${near} unclear, ${progress.streak}-day streak`;
   $('mistakes').replaceChildren(...session.mistakes().map(([w, kind]) => explain(document.createElement('li'), w, kind)));
   $('slip-title').textContent = slipped.size ? 'Ayahs to revise' : 'Nothing to revise here.';
-  fill($('slips'), [...slipped].sort((x, y) => x[0] - y[0]).map(([a, n]) =>
-    row([session.surah, a], `${session.surah}:${a}`, session.name, 'Recite from here', `${n} word${n > 1 ? 's' : ''}`, true)));
+  const wrong = [...slipped].sort((x, y) => x[0] - y[0]);
+  $('redo').hidden = !wrong.length;
+  $('redo').onclick = () => { redo = [...wrong.map(([a]) => [surah, a]), ...redo.filter(([s2, a]) => s2 !== surah || !slipped.has(a))]; nextRedo(); };
+  $('next-redo').hidden = !redo.length;
+  $('next-redo').textContent = `Next wrong ayah (${redo.length} left)`;
+  fill($('slips'), wrong.map(([a, n]) => {
+    const li = row([surah, a], `${surah}:${a}`, session.name, 'Recite this ayah', `${n} word${n > 1 ? 's' : ''}`, true);
+    li.querySelector('button').onclick = () => { redo = []; recite(surah, a, a); };
+    return li;
+  }));
 }
+$('next-redo').onclick = nextRedo;
 $('mic').onclick = () => { if (stopMic) { hush(); session.live.clear(); paint(); } else startReciting(); };
 $('hide').onclick = () => { hidden = !hidden; paint(); };
 $('peek').onclick = () => { asked = null; session.peek(); paint(); if (session.done) finish(); };
 $('prev').onclick = () => { asked = null; session.jump(-1); paint(); };
 $('next').onclick = () => { asked = null; session.jump(1); paint(); };
-$('again').onclick = () => recite(session.surah, session.ayah[session.start]);
+$('again').onclick = () => recite(session.surah, session.ayah[session.start], session.last);
 
 // ---------------------------------------------------------------- start
 async function start() {
@@ -253,10 +322,12 @@ async function start() {
   const res = await fetch('sabr/quran.json');
   if (!res.ok) throw new Error(`error ${res.status}`);
   quran = (await res.json()).surahs;
-  paintPick();
+  paintPick(); paintWhen();
   const saved = await caches.open('sabr-model').then(c => c.keys()).catch(() => []);
   caches.delete('transformers-cache');               // the first version's model
-  if (saved.length) loadModel('Loading the speech model.');
+  if (saved.some(k => !k.url.includes(HARAKAT_URL))) loadModel('Loading the speech model.');
   else $('model').hidden = false;
+  if (saved.some(k => k.url.includes(HARAKAT_URL))) loadHarakat();
+  else $('harakat').hidden = false;
 }
 start().catch(e => note(`Sabr could not start: ${e.message}. Check your connection and reload.`));

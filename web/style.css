@@ -19,6 +19,10 @@ input::placeholder { color: var(--dim); opacity: 1; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
 #note { color: var(--amber); padding: 0 16px; max-width: 720px; width: 100%; margin: 0 auto; }
 #note:not(:empty) { padding-bottom: 8px; }
+#harakat { background: var(--panel); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+#harakat button { width: 100%; margin-top: 12px; background: var(--bg); }
+.wide, #next-redo { width: 100%; margin-top: 10px; }
+#when { margin: 0 0 10px; }
 #model { background: var(--panel); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
 #model button { width: 100%; margin-top: 12px; }
 progress { width: 100%; margin-top: 12px; accent-color: var(--gold); }

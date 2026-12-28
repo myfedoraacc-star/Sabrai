@@ -24,6 +24,67 @@ export class Heard {
   part(a, b) { let s = ''; for (let i = a; i < b; i++) s += (i > a && this.starts.has(i) ? ' ' : '') + this.text[i]; return s; }
 }
 
+// ---- Harakat: the second model's characters, and the comparison from sabr/harakat.py.
+export const CHARS = ' ءأؤإئابةتثجحخدذرزسشصضطظعغـفقكلمنهوىي\u064B\u064C\u064D\u064E\u064F\u0650\u0651\u0652\u0653\u0654\u0670\u0671\u06DC\u06DF\u06E0\u06E2\u06E3\u06E5\u06E6\u06E7\u06E8\u06EA\u06EB\u06EC\u06ED';
+const VOWELS = '\u064E\u064F\u0650\u064B\u064C\u064D', SHADDA = '\u0651';
+
+/** [[character, certainty]] -> letters with their marks attached. */
+function clusters(chars, word) {
+  const out = [];
+  for (const [c, p] of chars) {
+    if (/\p{Mn}/u.test(c)) out.at(-1)?.marks.set(c, p);
+    else if (c !== ' ' && c !== 'ـ' && CHARS.includes(c)) out.push({ letter: c, sure: p, word, marks: new Map() });
+  }
+  return out;
+}
+const vowel = c => [...c.marks].find(([m]) => VOWELS.includes(m)) || [null, 0];
+const text = c => c.letter + [...c.marks.keys()].join('');
+
+/** Check harakat of the words `shown` against what was heard. Map of word number -> [verdict, what was heard]. */
+export function compare(heard, shown) {
+  const ref = shown.flatMap((t, w) => clusters([...t].map(c => [c, 1]), w)), hyp = clusters(heard), out = new Map();
+  if (!ref.length || !hyp.length) return out;
+  const a = ref.map(c => letters(c.letter) || 'ـ').join(''), b = hyp.map(c => letters(c.letter) || 'ـ').join('');
+  const rows = table(a, b, Array(b.length + 1).fill(0));
+  let i = a.length, j = minAt(rows[i]);
+  if (rows[i][j] > 0.4 * a.length) return out;
+  const match = new Map(), missing = new Set(), extra = new Map();
+  while (i) {
+    if (j && rows[i][j] === rows[i - 1][j - 1] + (a[i - 1] !== b[j - 1])) { i--; j--; match.set(i, j); }
+    else if (j && rows[i][j] === rows[i][j - 1] + 1) { j--; extra.set(j, ref[Math.min(i, ref.length - 1)].word); }
+    else { i--; missing.add(ref[i].word); }
+  }
+  const end = shown.length - 1;
+  let lastVowel = ref.length;
+  ref.forEach((c, k) => { if (c.word === end && vowel(c)[0]) lastVowel = k; });
+  for (let w = 0; w < shown.length; w++) {
+    const at = [...ref.keys()].filter(k => ref[k].word === w), got = at.filter(k => match.has(k)).map(k => match.get(k));
+    if (!got.length) { out.set(w, [null, '']); continue; }
+    const lo = Math.min(...got), hi = Math.max(...got);
+    let verdict = 'same';
+    for (const k of at) {
+      if (!match.has(k)) continue;
+      const want = ref[k], have = hyp[match.get(k)];
+      if (a[k] !== b[match.get(k)]) {
+        if (have.sure >= 0.9) { if (verdict === 'same') verdict = 'unsure'; }
+        else if (verdict === 'same') verdict = null;
+        continue;
+      }
+      if (w === end && k >= lastVowel) continue;           // stopping drops the final vowel, and that is correct
+      const [v] = vowel(want), [u, p] = vowel(have);
+      if (v && u && v !== u) {
+        if (p >= 0.85) verdict = 'vowel';
+        else if (verdict !== 'vowel') verdict = 'unsure';
+      } else if (k !== at[0] && have.marks.has(SHADDA) && !want.marks.has(SHADDA) && have.marks.get(SHADDA) >= 0.9 && verdict !== 'vowel')
+        verdict = 'unsure';       // a shadda on a word's first letter comes from joining it to the word before
+    }
+    if (verdict === 'same' && missing.has(w)) verdict = null;
+    if (verdict === 'same' && [...extra].some(([x, word]) => word === w && lo < x && x < hi && hyp[x].sure >= 0.9)) verdict = 'unsure';
+    out.set(w, [verdict, hyp.slice(lo, hi + 1).map(text).join('')]);
+  }
+  return out;
+}
+
 /** Edit-distance table of q against ref, where row0[j] is the cost of starting at ref[j]. */
 function table(q, ref, row0) {
   const rows = [row0];
@@ -102,14 +163,15 @@ export function align(heard, words, pos, ayah, back = 12, ahead = 300) {
 
 /** What has been recited so far, for one surah from one ayah onwards. */
 export class Session {
-  constructor(quran, surah, ayah = 1) {
+  constructor(quran, surah, ayah = 1, last) {
     this.surah = surah; this.name = quran[surah - 1].name;
     this.shown = []; this.words = []; this.ayah = [];
-    quran[surah - 1].ayahs.forEach((ws, a) => ws.forEach(([shown]) => {
+    quran[surah - 1].ayahs.slice(0, last).forEach((ws, a) => ws.forEach(([shown]) => {
       this.shown.push(shown); this.words.push(letters(shown)); this.ayah.push(a + 1);
     }));
     this.start = this.pos = this.ayah.indexOf(ayah);
     this.state = new Map(); this.said = new Map(); this.slips = new Set(); this.live = new Map(); this.lastSlip = null;
+    this.last = last; this.vowels = new Set(); this.heardAt = null;
     this.openings = surah === 1 && ayah === 1 ? OPENINGS.slice(0, 1) : OPENINGS;
   }
   get done() { return this.pos >= this.words.length; }
@@ -132,7 +194,7 @@ export class Session {
   }
   /** After a pause: judge every word. Returns false if what was heard is not this passage. */
   commit(text, cut = false) {
-    this.live = new Map();
+    this.live = new Map(); this.heardAt = null;
     const [heard, hit] = this.#align(text);
     if (!heard.text) return true;
     if (!hit) {
@@ -145,7 +207,20 @@ export class Session {
     for (let w = this.pos; w < first; w++) this.#mark(w, WRONG, '');
     for (let w = first; w <= last; w++) { const s = slips.get(w); this.#mark(w, verdict(s), s ? heard.part(s.a, s.b) : ''); }
     this.pos = Math.max(this.pos, last + 1);
+    if (last >= first) this.heardAt = [first, last];
     return true;
+  }
+  /** Apply the harakat model's opinion of the phrase that began at word `first`. */
+  refine(first, results) {
+    for (const [k, [verdict, said]] of results) {
+      const w = first + k, state = this.state.get(w);
+      if (!state || state === PEEK) continue;
+      if (verdict === 'vowel' && state !== WRONG) { this.#slip(w, WRONG, said); this.vowels.add(w); }
+      else if (verdict === 'unsure' && state === OK && !this.slips.has(w)) this.#slip(w, NEAR, said);
+      else if (state !== OK && verdict === 'same') {       // two listeners disagree: mark to check, do not accuse
+        this.state.set(w, NEAR); this.said.set(w, said); this.slips.delete(w);
+      } else if (state !== OK && said && letters(said) === letters(this.said.get(w))) this.said.set(w, said);
+    }
   }
   #mark(w, state, said) {
     if (state === OK) this.state.set(w, OK);                  // a repeat can fix a word...
@@ -161,7 +236,7 @@ export class Session {
     const here = this.ayah[Math.min(this.pos, this.ayah.length - 1)];
     const target = Math.min(Math.max(here + step, this.ayah[this.start]), this.ayah.at(-1));
     this.pos = this.ayah.indexOf(target); this.live = new Map(); this.lastSlip = null;
-    for (const w of [...this.state.keys()]) if (w >= this.pos) { this.state.delete(w); this.slips.delete(w); this.said.delete(w); }
+    for (const w of [...this.state.keys()]) if (w >= this.pos) { this.state.delete(w); this.slips.delete(w); this.vowels.delete(w); this.said.delete(w); }
   }
   summary() {
     const slipped = new Map();
@@ -238,12 +313,14 @@ const day = (ago = 0) => { const d = new Date(); d.setDate(d.getDate() - ago); r
 /** Saved progress; same shape as the desktop app's progress.json. */
 export class Progress {
   constructor(store) {
-    this.store = store; this.data = { revise: {}, days: {}, last: {} };
+    this.store = store; this.data = { revise: {}, days: {}, last: {}, when: 'live' };
     let raw = null;
     try { raw = store.getItem('sabr'); if (raw) Object.assign(this.data, JSON.parse(raw)); }
     catch { if (raw) store.setItem('sabr-broken', raw); }      // keep damaged data, never overwrite it
   }
-  record(s) {
+  save() { this.store.setItem('sabr', JSON.stringify(this.data)); }
+  /** again: the same recitation, re-judged once harakat were checked, so its words are not counted twice. */
+  record(s, again = false) {
     const { judged, clean, slipped } = s.summary();
     if (!judged) return;
     const left = new Set();
@@ -251,9 +328,9 @@ export class Progress {
     for (const w of s.state.keys())
       if (!left.has(s.ayah[w]) && !slipped.has(s.ayah[w])) delete this.data.revise[`${s.surah}:${s.ayah[w]}`];
     for (const [a, n] of slipped) this.data.revise[`${s.surah}:${a}`] = n;
-    this.data.days[day()] = (this.data.days[day()] || 0) + judged;
+    if (!again) this.data.days[day()] = (this.data.days[day()] || 0) + judged;
     this.data.last[s.surah] = [clean, judged, day()];
-    this.store.setItem('sabr', JSON.stringify(this.data));
+    this.save();
   }
   get revise() {
     return Object.keys(this.data.revise).map(k => k.split(':').map(Number)).sort((x, y) => x[0] - y[0] || x[1] - y[1]);
