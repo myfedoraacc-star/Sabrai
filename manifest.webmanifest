@@ -1,0 +1,9 @@
+{
+  "name": "Sabr", "short_name": "Sabr", "description": "Recite the Quran from memory and see which words slipped.",
+  "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#0e1c1b", "theme_color": "#0e1c1b",
+  "icons": [
+    { "src": "web/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "web/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "web/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

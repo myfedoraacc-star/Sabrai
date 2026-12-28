@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1c1b">
+<meta name="description" content="Recite the Quran from memory and see which words slipped. Free, and your voice stays on your phone.">
+<title>Sabr</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="web/icon-192.png">
+<link rel="apple-touch-icon" href="web/icon-192.png">
+<link rel="stylesheet" href="web/style.css">
+</head>
+<body>
+<header>
+  <button id="back" hidden>Back</button>
+  <h1 id="title">Sabr</h1>
+  <span id="where"></span>
+</header>
+<p id="note" role="status"></p>
+
+<main id="pick">
+  <section id="model" hidden>
+    <p id="model-text">To hear you, Sabr needs a speech model. It is a 36 MB download, once. After that it works offline.</p>
+    <progress id="model-bar" max="1" value="0" hidden aria-label="Speech model download"></progress>
+    <button id="get-model" class="main">Download speech model</button>
+  </section>
+  <input id="query" type="search" placeholder="Surah name, number, or 2:255" aria-label="Find a surah" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="pair"><button id="search">Find by voice</button><button id="revise">Revise</button></div>
+  <ul id="surahs" class="rows"></ul>
+  <footer>Quran text: <a href="https://tanzil.net">Tanzil Project</a>, CC BY 3.0. Speech model: <a href="https://huggingface.co/Abdou/quran-asr-small">quran-asr-small</a> by Abdou, MIT. Sabr checks every letter, but it cannot hear wrong vowels or tajweed, so keep reciting to a teacher.</footer>
+</main>
+
+<main id="list" hidden><p id="list-lead"></p><ul id="matches" class="rows"></ul></main>
+
+<main id="recite" hidden><div id="page" dir="rtl" lang="ar"></div></main>
+
+<main id="summary" hidden>
+  <p id="score"></p><p id="detail"></p>
+  <ul id="mistakes"></ul>
+  <h2 id="slip-title"></h2><ul id="slips" class="rows"></ul>
+  <button id="again" class="main">Recite again</button>
+</main>
+
+<div id="dock">
+<p id="slip" class="slip" hidden></p>
+<nav id="bar" hidden>
+  <button id="prev">Previous ayah</button>
+  <button id="peek">Peek</button>
+  <button id="mic" class="main"><span id="mic-label">Recite</span><i id="meter" aria-hidden="true"></i></button>
+  <button id="hide">Show text</button>
+  <button id="next">Next ayah</button>
+</nav>
+</div>
+<script type="module" src="web/app.js"></script>
+</body>
+</html>
