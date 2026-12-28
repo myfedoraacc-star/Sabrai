@@ -1,0 +1,588 @@
+{
+"translations": [
+[
+"Afar: Mahmoud Abdulqader Hamza",
+"QuranEnc.com, v1.0.1",
+"quranenc/afar_hamza.json"
+],
+[
+"Akan  (Asante): Harun Ismail",
+"QuranEnc.com, v1.0.3",
+"quranenc/asante_harun.json"
+],
+[
+"Albanian: Hassan Nahi",
+"QuranEnc.com, v1.1.0",
+"quranenc/albanian_nahi.json"
+],
+[
+"Albanian: Rowwad Translation Center",
+"QuranEnc.com, v1.0.5",
+"quranenc/albanian_rwwad.json"
+],
+[
+"Amharic: Africa Academy",
+"QuranEnc.com, v1.0.1",
+"quranenc/amharic_zain.json"
+],
+[
+"Amharic: Muhammad Sadiq",
+"QuranEnc.com, v1.1.2",
+"quranenc/amharic_sadiq.json"
+],
+[
+"Assamese: Rafiqul Islam Habibur-Rahman",
+"QuranEnc.com, v1.0.5",
+"quranenc/assamese_rafeeq.json"
+],
+[
+"Azerbaijani: Ali Khan Musayev",
+"QuranEnc.com, v1.0.4",
+"quranenc/azeri_musayev.json"
+],
+[
+"Bosnian: Muhammad Mahanovic",
+"QuranEnc.com, v1.1.0",
+"quranenc/bosnian_mihanovich.json"
+],
+[
+"Bosnian: Rowwad Translation Centre",
+"QuranEnc.com, v2.0.4",
+"quranenc/bosnian_rwwad.json"
+],
+[
+"Chinese: Muhammad Makeen",
+"QuranEnc.com, v1.0.2",
+"quranenc/chinese_makin.json"
+],
+[
+"Chinese: Muhammad Suleiman",
+"QuranEnc.com, v1.0.8",
+"quranenc/chinese_suliman.json"
+],
+[
+"Croatian: Rowwad Translation Center",
+"QuranEnc.com, v1.0.1",
+"quranenc/croatian_rwwad.json"
+],
+[
+"Dutch: Rowwad Translation Center",
+"QuranEnc.com, v2.0.10",
+"quranenc/dutch_center.json"
+],
+[
+"English: Hilali and Khan",
+"QuranEnc.com, v1.1.2",
+"quranenc/english_hilali_khan.json"
+],
+[
+"English: Noor International Center",
+"QuranEnc.com, v1.1.2",
+"quranenc/english_saheeh.json"
+],
+[
+"English: Pickthall",
+"public domain",
+"extra/english_pickthall.json"
+],
+[
+"English: Rowwad Translation Center",
+"QuranEnc.com, v1.0.19",
+"quranenc/english_rwwad.json"
+],
+[
+"English: Yusuf Ali",
+"public domain",
+"extra/english_yusuf_ali.json"
+],
+[
+"Filipino  (Bisayan): Rowwad Translation Center",
+"QuranEnc.com, v1.1.3",
+"quranenc/bisayan_rwwad.json"
+],
+[
+"Filipino  (Maguindanaon): Rowwad Translation Center",
+"QuranEnc.com, v1.0.4",
+"quranenc/maguindanao_rwwad.json"
+],
+[
+"Filipino  (Tagalog): Rowwad Translation Center",
+"QuranEnc.com, v1.1.4",
+"quranenc/tagalog_rwwad.json"
+],
+[
+"French translation: Noor International Center",
+"QuranEnc.com, v1.0.0",
+"quranenc/french_montada.json"
+],
+[
+"French: Rachid Maach",
+"QuranEnc.com, v1.0.3",
+"quranenc/french_rashid.json"
+],
+[
+"Fulani: Rowwad Translation Center",
+"QuranEnc.com, v1.0.2",
+"quranenc/fulani_rwwad.json"
+],
+[
+"German: Frank Bubenheim",
+"QuranEnc.com, v1.1.4",
+"quranenc/german_bubenheim.json"
+],
+[
+"German: Rowwad Translation Center",
+"QuranEnc.com, v1.0.15",
+"quranenc/german_rwwad.json"
+],
+[
+"Gujarati: Rabella Al-Omari",
+"QuranEnc.com, v1.1.3",
+"quranenc/gujarati_omari.json"
+],
+[
+"Hausa: Abu Bakr Jumi",
+"QuranEnc.com, v1.2.2",
+"quranenc/hausa_gummi.json"
+],
+[
+"Hindi: Azizul Haq Al-Omari",
+"QuranEnc.com, v1.1.5",
+"quranenc/hindi_omari.json"
+],
+[
+"Indonesian: Ministry of Religious Affairs",
+"QuranEnc.com, v1.0.1",
+"quranenc/indonesian_affairs.json"
+],
+[
+"Indonesian: Sabiq Company",
+"QuranEnc.com, v1.1.3",
+"quranenc/indonesian_sabiq.json"
+],
+[
+"Indonesian: The Complex",
+"QuranEnc.com, v1.0.1",
+"quranenc/indonesian_complex.json"
+],
+[
+"Japanese: Saeed Sato",
+"QuranEnc.com, v1.0.13",
+"quranenc/japanese_saeedsato.json"
+],
+[
+"Kannada: Hamza Butur",
+"QuranEnc.com, v1.0.3",
+"quranenc/kannada_hamza.json"
+],
+[
+"Khmer: Islamic Community Development Association",
+"QuranEnc.com, v1.0.2",
+"quranenc/khmer_cambodia.json"
+],
+[
+"Khmer: Rowwad Translation Center",
+"QuranEnc.com, v1.0.4",
+"quranenc/khmer_rwwad.json"
+],
+[
+"Kinyarwanda: Rwanda Muslim Association",
+"QuranEnc.com, v1.0.5",
+"quranenc/kinyarwanda_assoc.json"
+],
+[
+"Kirundi: Yusuf Gahiti",
+"QuranEnc.com, v1.0.4",
+"quranenc/ikirundi_gehiti.json"
+],
+[
+"Kurdish: Muhammad Salih Bamoki",
+"QuranEnc.com, v1.1.1",
+"quranenc/kurdish_bamoki.json"
+],
+[
+"Kyrgyz: Shamsuddin Hakimov",
+"QuranEnc.com, v1.0.2",
+"quranenc/kyrgyz_hakimov.json"
+],
+[
+"Lingala: Mohammed Balangogo",
+"QuranEnc.com, v1.0.2",
+"quranenc/lingala_zakaria.json"
+],
+[
+"Lithuanian: Rowwad Translation Center",
+"QuranEnc.com, v1.0.8",
+"quranenc/lithuanian_rwwad.json"
+],
+[
+"Macedonian: a group of Macedonian scholars",
+"QuranEnc.com, v1.0.1",
+"quranenc/macedonian_group.json"
+],
+[
+"Malayalam: Abdul Hamid Haidar and Kunhi Muhammad",
+"QuranEnc.com, v1.0.3",
+"quranenc/malayalam_kunhi.json"
+],
+[
+"Moore: Rowwad Translation Center",
+"QuranEnc.com, v1.0.2",
+"quranenc/moore_rwwad.json"
+],
+[
+"N'ko: Baba Mamadi",
+"QuranEnc.com, v1.0.5",
+"quranenc/ankobambara_dayyan.json"
+],
+[
+"Oromo: Gali Ababor",
+"QuranEnc.com, v1.0.3",
+"quranenc/oromo_ababor.json"
+],
+[
+"Pashto: Rowwad Translation Center",
+"QuranEnc.com, v1.0.1",
+"quranenc/pashto_rwwad.json"
+],
+[
+"Persian: Rowwad Translation Center",
+"QuranEnc.com, v1.1.3",
+"quranenc/persian_ih.json"
+],
+[
+"Portuguese: Helmi Nasr",
+"QuranEnc.com, v1.4.1",
+"quranenc/portuguese_nasr.json"
+],
+[
+"Punjabi: Arif Haleem",
+"QuranEnc.com, v1.0.1",
+"quranenc/punjabi_arif.json"
+],
+[
+"Romanian: Islam4ro.com",
+"QuranEnc.com, v1.0.4",
+"quranenc/romanian_project.json"
+],
+[
+"Russian: Krachkovsky",
+"public domain",
+"extra/russian_krachkovsky.json"
+],
+[
+"Serbian: Rowwad Translation Center",
+"QuranEnc.com, v1.0.4",
+"quranenc/serbian_rwwad.json"
+],
+[
+"Sinhalese: Rowwad Translation Center",
+"QuranEnc.com, v1.0.6",
+"quranenc/sinhalese_mahir.json"
+],
+[
+"Somali: Abdullah Hasan Yaqoub",
+"QuranEnc.com, v1.0.26",
+"quranenc/somali_yacob.json"
+],
+[
+"Spanish  (Latin American): issued by Noor International",
+"QuranEnc.com, v1.0.1",
+"quranenc/spanish_montada_latin.json"
+],
+[
+"Spanish: Isa Garcia",
+"QuranEnc.com, v1.0.2",
+"quranenc/spanish_garcia.json"
+],
+[
+"Spanish: Noor International Center",
+"QuranEnc.com, v1.0.1",
+"quranenc/spanish_montada_eu.json"
+],
+[
+"Swahili: Ali Mohsin Al-Barwani",
+"QuranEnc.com, v1.0.1",
+"quranenc/swahili_barawani.json"
+],
+[
+"Swahili: Rowad Translation Center",
+"QuranEnc.com, v1.0.5",
+"quranenc/swahili_rwwad.json"
+],
+[
+"Swedish: Rowad Translation",
+"QuranEnc.com, v1.0.2",
+"quranenc/swedish_rwwad.json"
+],
+[
+"Tajiki: Rowwad Translation Center",
+"QuranEnc.com, v1.0.2",
+"quranenc/tajik_arifi.json"
+],
+[
+"Tamil: Abdulhamid Baqawi",
+"QuranEnc.com, v1.0.1",
+"quranenc/tamil_baqavi.json"
+],
+[
+"Tamil: Abridged Version",
+"QuranEnc.com, v1.0.2",
+"quranenc/tamil_omar_brief.json"
+],
+[
+"Tamil: Omar Sharif",
+"QuranEnc.com, v1.0.3",
+"quranenc/tamil_omar.json"
+],
+[
+"Telugu: Abdurrahim ibn Muhammad",
+"QuranEnc.com, v1.0.7",
+"quranenc/telugu_muhammad.json"
+],
+[
+"Thai: Rowwad Translation Center",
+"QuranEnc.com, v1.0.1",
+"quranenc/thai_rwwad.json"
+],
+[
+"Turkish: Dr. Ali Ozek and others",
+"QuranEnc.com, v1.0.0",
+"quranenc/turkish_shahin.json"
+],
+[
+"Turkish: Rowwad Translation Center",
+"QuranEnc.com, v1.0.4",
+"quranenc/turkish_rwwad.json"
+],
+[
+"Turkish: Shaaban British",
+"QuranEnc.com, v1.1.0",
+"quranenc/turkish_shaban.json"
+],
+[
+"Urdu: Muhammad Junagarhi",
+"QuranEnc.com, v1.1.3",
+"quranenc/urdu_junagarhi.json"
+],
+[
+"Uyghur: Muhammad Saleh",
+"QuranEnc.com, v1.0.2",
+"quranenc/uyghur_saleh.json"
+],
+[
+"Uzbek: Alaauddin Mansour",
+"QuranEnc.com, v1.0.0",
+"quranenc/uzbek_mansour.json"
+],
+[
+"Uzbek: Rowwad Translation Center",
+"QuranEnc.com, v1.0.4",
+"quranenc/uzbek_rwwad.json"
+],
+[
+"Vietnamese: Rowwad Translation Center",
+"QuranEnc.com, v1.0.9",
+"quranenc/vietnamese_rwwad.json"
+],
+[
+"Yoruba: Abu Rahimah Mikael",
+"QuranEnc.com, v1.0.9",
+"quranenc/yoruba_mikail.json"
+]
+],
+"reciters": [
+[
+"Abdul Basit Mujawwad",
+"Abdul_Basit_Mujawwad_128kbps"
+],
+[
+"Abdul Basit Murattal",
+"Abdul_Basit_Murattal_64kbps"
+],
+[
+"AbdulSamad QuranExplorer.Com",
+"AbdulSamad_64kbps_QuranExplorer.Com"
+],
+[
+"Abdullaah 3awwaad Al-Juhaynee",
+"Abdullaah_3awwaad_Al-Juhaynee_128kbps"
+],
+[
+"Abdullah Basfar",
+"Abdullah_Basfar_64kbps"
+],
+[
+"Abdullah Matroud",
+"Abdullah_Matroud_128kbps"
+],
+[
+"Abdurrahmaan As-Sudais",
+"Abdurrahmaan_As-Sudais_64kbps"
+],
+[
+"Abu Bakr Ash-Shaatree",
+"Abu_Bakr_Ash-Shaatree_64kbps"
+],
+[
+"Ahmed Ibn Ali Al Ajamy",
+"ahmed_ibn_ali_al_ajamy_128kbps"
+],
+[
+"Ahmed Neana",
+"Ahmed_Neana_128kbps"
+],
+[
+"Ahmed ibn Ali al-Ajamy KetabAllah.Net",
+"Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net"
+],
+[
+"Ahmed ibn Ali al-Ajamy QuranExplorer.Com",
+"Ahmed_ibn_Ali_al-Ajamy_64kbps_QuranExplorer.Com"
+],
+[
+"Akram Al Alaqimy",
+"Akram_AlAlaqimy_128kbps"
+],
+[
+"Alafasy",
+"Alafasy_64kbps"
+],
+[
+"Ali Jaber",
+"Ali_Jaber_64kbps"
+],
+[
+"Ali Hajjaj AlSuesy",
+"Ali_Hajjaj_AlSuesy_128kbps"
+],
+[
+"Ayman Sowaid",
+"Ayman_Sowaid_64kbps"
+],
+[
+"Aziz Alili",
+"aziz_alili_128kbps"
+],
+[
+"Fares Abbad",
+"Fares_Abbad_64kbps"
+],
+[
+"Ghamadi",
+"Ghamadi_40kbps"
+],
+[
+"Hani Rifai",
+"Hani_Rifai_64kbps"
+],
+[
+"Hudhaify",
+"Hudhaify_64kbps"
+],
+[
+"Husary",
+"Husary_64kbps"
+],
+[
+"Husary (Muallim)",
+"Husary_Muallim_128kbps"
+],
+[
+"Husary Mujawwad",
+"Husary_Mujawwad_64kbps"
+],
+[
+"Ibrahim Akhdar",
+"Ibrahim_Akhdar_64kbps"
+],
+[
+"Karim Mansoori (Iran)",
+"Karim_Mansoori_40kbps"
+],
+[
+"Khalefa Al-Tunaiji",
+"khalefa_al_tunaiji_64kbps"
+],
+[
+"Khalid Abdullah al-Qahtanee",
+"Khaalid_Abdullaah_al-Qahtaanee_192kbps"
+],
+[
+"Maher Al Muaiqly",
+"Maher_AlMuaiqly_64kbps"
+],
+[
+"Mahmoud Ali Al-Banna",
+"mahmoud_ali_al_banna_32kbps"
+],
+[
+"Menshawi",
+"Menshawi_32kbps"
+],
+[
+"Minshawy Mujawwad",
+"Minshawy_Mujawwad_64kbps"
+],
+[
+"Minshawy Murattal",
+"Minshawy_Murattal_128kbps"
+],
+[
+"Mohammad al Tablaway",
+"Mohammad_al_Tablaway_64kbps"
+],
+[
+"Muhammad AbdulKareem",
+"Muhammad_AbdulKareem_128kbps"
+],
+[
+"Muhammad Ayyoub",
+"Muhammad_Ayyoub_64kbps"
+],
+[
+"Muhammad Jibreel",
+"Muhammad_Jibreel_64kbps"
+],
+[
+"Muhsin Al Qasim",
+"Muhsin_Al_Qasim_192kbps"
+],
+[
+"Mustafa Ismail",
+"Mustafa_Ismail_48kbps"
+],
+[
+"Nasser Alqatami",
+"Nasser_Alqatami_128kbps"
+],
+[
+"Parhizgar",
+"Parhizgar_48kbps"
+],
+[
+"Sahl Yassin",
+"Sahl_Yassin_128kbps"
+],
+[
+"Salaah AbdulRahman Bukhatir",
+"Salaah_AbdulRahman_Bukhatir_128kbps"
+],
+[
+"Salah Al Budair",
+"Salah_Al_Budair_128kbps"
+],
+[
+"Saood bin Ibraaheem Ash-Shuraym",
+"Saood_ash-Shuraym_64kbps"
+],
+[
+"Yaser Salamah",
+"Yaser_Salamah_128kbps"
+],
+[
+"Yasser Ad-Dussary",
+"Yasser_Ad-Dussary_128kbps"
+]
+]
+}
