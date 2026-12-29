@@ -144,3 +144,12 @@ while True:
 press("enter"); assert app.screen == "list" and not app.redo
 progress.data["when"] = "live"; app.save()
 print("redo and end-only mistakes: passed")
+# "Don't go on until fixed": the next phrase starts at the first mistake, so it has to be said again.
+s = Session(Q, 112); s.stuck = True; s.commit("قل الله احد"); assert s.state[1] == WRONG and s.pos == 1, s.pos
+s = Session(Q, 112); s.commit("قل الله احد"); assert s.pos == 4          # without it, you go on
+# buzz() sounds the terminal bell on a mistake
+import io, contextlib
+buf = io.StringIO()
+with contextlib.redirect_stdout(buf): sabr.buzz()
+assert buf.getvalue() == "\a" or os.name == "nt"
+print("stuck and buzz: passed")

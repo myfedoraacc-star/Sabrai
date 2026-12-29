@@ -5,7 +5,7 @@
 #   KEYSTORE=<your .jks>  KEYSTORE_PASS_FILE=<file holding its password>   (keep both out of git)
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; root="$here/.."; out="$(mktemp -d)"; trap 'rm -rf "$out"' EXIT
-VERSION_CODE="${VERSION_CODE:-6}"; VERSION="${VERSION:-0.6}"
+VERSION_CODE="${VERSION_CODE:-7}"; VERSION="${VERSION:-0.7}"
 mkdir -p "$out/assets/web" "$out/assets/sabr" "$out/res/drawable" "$out/classes"
 cp "$root/index.html" "$root/manifest.webmanifest" "$out/assets/"
 cp -r "$root/web/"{app.js,asr.js,listen.js,match.js,style.css,icon-192.png,icon-512.png,vendor} "$out/assets/web/"

@@ -28,6 +28,8 @@ Type a surah name, a number, `2:255` or `juz 30`, then press enter and recite.
 - Amber, dotted line: unclear, so check it yourself
 - Gold: where you are now
 
+In the menu you can also turn on a buzz (the terminal bell, or a beep on Windows) for each mistake, and "Don't go on until fixed", which makes you say a wrong word right before the next phrase starts.
+
 On the results screen, `w` recites just the wrong ayahs again, one at a time. In the menu, "Show mistakes" picks
 "as you recite" or "at the end".
 

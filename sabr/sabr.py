@@ -144,6 +144,14 @@ class Slip:
         return OK if not self.wrong else NEAR if self.doubt >= 0.5 else WRONG
 
 
+def buzz():
+    """A short sound for a mistake: the terminal bell (kitty plays it), or a beep on Windows."""
+    if os.name == "nt":
+        import winsound; winsound.Beep(330, 180)
+    else:
+        sys.stdout.write("\a"); sys.stdout.flush()
+
+
 class Session:
     """What has been recited so far, for one surah from one ayah onwards (or up to `last`, after a `cue` ayah)."""
 
@@ -158,6 +166,7 @@ class Session:
         self.state, self.said, self.slips, self.live, self.last_slip = {}, {}, set(), {}, None
         self.vowels, self.clips, self.heard_at = set(), {}, None      # harakat slips, recordings, words of the last phrase
         self.lengths, self.stray = set(), None                       # length slips; word blamed for speech that fit nowhere
+        self.stuck = False                                           # do not go on past a mistake until it is recited right
         self.from_memory, self.first = True, self.ayah.index(cue) if cue else self.start
         self.openings = OPENINGS[:1] if (surah, ayah) == (1, 1) else OPENINGS
 
@@ -194,8 +203,11 @@ class Session:
         self.heard_at = None
         if cut and slips[last].wrong: last -= 1      # audio was cut mid-word, so judge it next time
         for w in range(self.pos, first): self._mark(w, WRONG, "")
+        start = self.pos
         for w in range(first, last + 1): self._mark(w, slips[w].state, heard.part(slips[w].a, slips[w].b))
         self.pos = max(self.pos, last + 1)
+        wrong = [w for w in range(start, last + 1) if self.state.get(w) == WRONG]
+        if self.stuck and wrong: self.pos = wrong[0]        # the next phrase starts at the mistake, to be said again
         self.heard_at = (first, last) if last >= first else None
         return True
 
@@ -443,7 +455,7 @@ class Progress:
     def __init__(self, path=None):
         self.path = path or DATA / "progress.json"
         self.data = {"revise": {}, "days": {}, "last": {}, "log": [], "clean": {}, "ayahs": {}, "known": {}, "bookmarks": [],
-                     "goals": [], "tests": 0, "translation": None, "reciter": "Alafasy", "repeat": 1, "when": "live"}
+                     "goals": [], "tests": 0, "translation": None, "reciter": "Alafasy", "repeat": 1, "when": "live", "buzz": True, "stuck": False}
         if self.path.exists():
             try: self.data.update(json.loads(self.path.read_text()))
             except ValueError: self.path.rename(self.path.with_suffix(".broken"))   # keep it, never overwrite
@@ -686,7 +698,15 @@ class App:
             Item("", "Translation", (d["translation"] or ["off"])[0], self.translations),
             Item("", "Reciter", f"{next((n for n, i in self.sources['reciters'] if i == d['reciter']), d['reciter'])[:24]}, each ayah {d['repeat']}x", self.reciters),
             Item("", "Show mistakes", "at the end" if d["when"] == "end" else "as you recite", self.toggle_when),
+            Item("", "Buzz on a mistake", "on" if d.get("buzz") else "off", self.toggle("buzz")),
+            Item("", "Don't go on until fixed", "on" if d.get("stuck") else "off", self.toggle("stuck")),
             Item("", "Delete my recordings", "the saved clips of your mistakes", self.clear_clips)], parent=self.home)
+
+    def toggle(self, key):
+        def flip():
+            self.progress.data[key] = not self.progress.data.get(key, False)
+            self.save(); self.refresh()
+        return flip
 
     def toggle_when(self):
         d = self.progress.data; d["when"] = "live" if d["when"] == "end" else "end"
@@ -829,7 +849,7 @@ class App:
     # -- reciting
     def recite(self, surah, ayah, last=None, cue=None):
         self.session = Session(self.quran, surah, ayah, last, cue)
-        self.session.quiet = self.progress.data["when"] == "end"
+        self.session.quiet = self.progress.data["when"] == "end"; self.session.stuck = self.progress.data.get("stuck", False)
         self.screen, self.note, self.page, self.hidden, self.finishing = "recite", "", None, True, False
         self.resume()
 
@@ -841,6 +861,7 @@ class App:
             before = {w: s.state.get(w) for w in s.said}
             self.note = "" if s.commit(heard, cut) else self.elsewhere(heard)
             fresh = {w for w in s.said if s.state.get(w) in (WRONG, NEAR) and before.get(w) != s.state.get(w)}
+            if self.progress.data.get("buzz") and any(s.state.get(w) == WRONG for w in fresh): buzz()
             self.checks.put((s, s.heard_at, s.stray, fresh, audio)); self.pending += 1
             if s.done: self.stop_and_finish()
         def live(heard):

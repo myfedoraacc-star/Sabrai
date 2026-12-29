@@ -192,7 +192,7 @@ export class Session {
     this.start = this.pos = this.ayah.indexOf(ayah);
     this.state = new Map(); this.said = new Map(); this.slips = new Set(); this.live = new Map(); this.lastSlip = null;
     this.last = last; this.vowels = new Set(); this.heardAt = null;
-    this.lengths = new Set(); this.stray = null;
+    this.lengths = new Set(); this.stray = null; this.stuck = false;
     this.openings = surah === 1 && ayah === 1 ? OPENINGS.slice(0, 1) : OPENINGS;
   }
   get done() { return this.pos >= this.words.length; }
@@ -229,7 +229,11 @@ export class Session {
     if (cut && verdict(slips.get(last)) !== OK) last--;       // audio was cut mid-word, so judge it next time
     for (let w = this.pos; w < first; w++) this.#mark(w, WRONG, '');
     for (let w = first; w <= last; w++) { const s = slips.get(w); this.#mark(w, verdict(s), s ? heard.part(s.a, s.b) : ''); }
+    const start = this.pos;
     this.pos = Math.max(this.pos, last + 1);
+    const wrong = [];
+    for (let w = start; w <= last; w++) if (this.state.get(w) === WRONG) wrong.push(w);
+    if (this.stuck && wrong.length) this.pos = wrong[0];       // the next phrase starts at the mistake, to be said again
     if (last >= first) this.heardAt = [first, last];
     return true;
   }
@@ -337,7 +341,7 @@ const day = (ago = 0) => { const d = new Date(); d.setDate(d.getDate() - ago); r
 /** Saved progress; same shape as the desktop app's progress.json. */
 export class Progress {
   constructor(store) {
-    this.store = store; this.data = { revise: {}, days: {}, last: {}, when: 'live' };
+    this.store = store; this.data = { revise: {}, days: {}, last: {}, when: 'live', buzz: true, stuck: false };
     let raw = null;
     try { raw = store.getItem('sabr'); if (raw) Object.assign(this.data, JSON.parse(raw)); }
     catch { if (raw) store.setItem('sabr-broken', raw); }      // keep damaged data, never overwrite it

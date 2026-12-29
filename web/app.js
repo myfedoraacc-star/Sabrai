@@ -117,7 +117,23 @@ function checkHarakat(s, audio) {
     .finally(() => unchecked.set(s, unchecked.get(s) - 1));
 }
 
-function paintWhen() { $('when').textContent = `Show mistakes: ${progress.data.when === 'end' ? 'at the end' : 'as you recite'}`; }
+function paintWhen() {
+  $('when').textContent = `Show mistakes: ${progress.data.when === 'end' ? 'at the end' : 'as you recite'}`;
+  $('buzz').textContent = `Buzz on a mistake: ${progress.data.buzz ? 'on' : 'off'}`;
+  $('stuck').textContent = `Don't go on until fixed: ${progress.data.stuck ? 'on' : 'off'}`;
+}
+$('buzz').onclick = () => { progress.data.buzz = !progress.data.buzz; progress.save(); paintWhen(); };
+$('stuck').onclick = () => { progress.data.stuck = !progress.data.stuck; progress.save(); paintWhen(); };
+/** A short beep for a mistake, made in the page (the Android app has no terminal bell). */
+let ding = null;
+function buzz() {
+  try {
+    ding ||= new AudioContext();
+    const o = ding.createOscillator(), g = ding.createGain();
+    o.type = 'square'; o.frequency.value = 330; g.gain.value = 0.15;
+    o.connect(g).connect(ding.destination); o.start(); o.stop(ding.currentTime + 0.18);
+  } catch { }
+}
 $('when').onclick = () => { progress.data.when = progress.data.when === 'end' ? 'live' : 'end'; progress.save(); paintWhen(); };
 
 // ---------------------------------------------------------------- listening
@@ -230,7 +246,7 @@ let redo = [];                                        // wrong ayahs still to be
 function nextRedo() { const [surah, a] = redo.shift(); recite(surah, a, a); }
 function recite(surah, ayah, last) {
   hush(); note('');
-  session = new Session(quran, surah, ayah, last); session.quiet = progress.data.when === 'end'; hidden = true; asked = null;
+  session = new Session(quran, surah, ayah, last); session.quiet = progress.data.when === 'end'; session.stuck = !!progress.data.stuck; hidden = true; asked = null;
   const page = document.createDocumentFragment(); spans = []; painted = [];
   for (let w = session.start; w < session.words.length; w++) {
     const s = page.appendChild(document.createElement('span'));
@@ -249,7 +265,8 @@ function startReciting() {
   listen(t => { if (mine()) { asked = null; s.preview(t); paint(); } }, (t, cut, audio) => {
     if (s !== session) return;
     asked = null;
-    const fits = s.commit(t, cut);
+    const before = new Map(s.state), fits = s.commit(t, cut);
+    if (progress.data.buzz && [...s.state].some(([w, v]) => v === WRONG && before.get(w) !== WRONG)) buzz();
     checkHarakat(s, audio);
     if (!mine()) return;
     note(fits ? '' : elsewhere(t)); paint();
