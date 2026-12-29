@@ -31,7 +31,8 @@ Type a surah name, a number, `2:255` or `juz 30`, then press enter and recite.
 On the results screen, `w` recites just the wrong ayahs again, one at a time. In the menu, "Show mistakes" picks
 "as you recite" or "at the end".
 
-Letters are checked while you recite. Harakat are checked just after each pause, by a second, larger model.
+Letters are checked while you recite. Harakat are checked just after each pause, by a second, larger model. That model also catches a long vowel said short (or a short one drawn out), and each mistake then shows
+what you said with its harakat. It does not count how long a madd is held.
 
 | Key | Does | Key | Does |
 |---|---|---|---|

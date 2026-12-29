@@ -9,6 +9,8 @@ CHARS = " ءأؤإئابةتثجحخدذرزسشصضطظعغـفقكلمنهوى
     0x6E3, 0x6E5, 0x6E6, 0x6E7, 0x6E8, 0x6EA, 0x6EB, 0x6EC, 0x6ED)))
 VOWELS = {"\u064E": "a", "\u064F": "u", "\u0650": "i", "\u064B": "an", "\u064C": "un", "\u064D": "in"}
 SHADDA = "\u0651"
+# The letters that hold each short vowel long; \u06E5 and \u06E6 are the small waw and yaa.
+MADD = {"a": "اى", "u": "و\u06E5", "i": "يى\u06E6"}
 WINDOW = np.pad(np.hanning(400), 56).astype(np.float32)
 
 
@@ -55,6 +57,17 @@ def clusters(chars, word=None):
     return out
 
 
+def held(seq, k):
+    """How sure it is that the vowel on seq[k] is long (dagger alif, or a long-vowel letter after it); 0 if short."""
+    c = seq[k]
+    if "\u0670" in c.marks: return c.marks["\u0670"]
+    vowel = c.vowel[0]
+    if vowel in MADD and k + 1 < len(seq):
+        n = seq[k + 1]
+        if n.letter in MADD[vowel] and not n.vowel[0] and SHADDA not in n.marks and "\u0652" not in n.marks: return n.sure
+    return 0.0
+
+
 def decode(log_probs):
     p = np.exp(log_probs)
     best = p.argmax(1)
@@ -77,11 +90,15 @@ def load(path):
 def compare(heard, shown, letters, distance):
     """Check harakat of the words `shown` (all recited in one breath) against what was heard.
 
-    Returns {word number: (verdict, what was heard)}; verdict is "vowel", "unsure" (a shadda or letter that
-    differs), "same", or None when this model heard the word too poorly to say.
+    Returns {word number: (verdict, what was heard)}; verdict is "vowel", "length" (a long vowel cut short or a
+    short one drawn out), "unsure" (a shadda or letter that differs), "same", or None when this model heard the word too poorly to say.
     """
     ref = [c for w, text in enumerate(shown) for c in clusters([(ch, 1.0) for ch in text], w)]
-    hyp = clusters(heard)
+    hyp, spoken = [], [[]]
+    for c, p in heard:
+        if c == " ": spoken.append([])
+        else: spoken[-1].append((c, p))
+    for n, chars in enumerate(spoken): hyp += clusters(chars, n)
     if not ref or not hyp: return {}
     a, b = "".join(letters(c.letter) or "ـ" for c in ref), "".join(letters(c.letter) or "ـ" for c in hyp)
     rows = distance(a, b, [0] * (len(b) + 1))
@@ -111,10 +128,17 @@ def compare(heard, shown, letters, distance):
             if v and u and v != u:
                 if p >= 0.85: verdict = "vowel"
                 elif verdict != "vowel": verdict = "unsure"
+            elif verdict != "vowel" and (not held(ref, k)) != (not held(hyp, match[k])):
+                # sure of the long letter if one was heard, else of the short vowel that was heard in its place
+                if (held(hyp, match[k]) or p) >= 0.85: verdict = "length"
+                elif verdict == "same": verdict = "unsure"
             # A shadda on a word's first letter comes from joining it to the word before.
-            elif k != at[0] and SHADDA in have.marks and SHADDA not in want.marks and have.marks[SHADDA] >= 0.9 and verdict != "vowel":
+            elif k != at[0] and SHADDA in have.marks and SHADDA not in want.marks and have.marks[SHADDA] >= 0.9 and verdict not in ("vowel", "length"):
                 verdict = "unsure"
         if verdict == "same" and w in missing: verdict = None
         if verdict == "same" and any(hyp[x].sure >= 0.9 for x, word in extra.items() if word == w and min(got) < x < max(got)): verdict = "unsure"
-        out[w] = (verdict, "".join(c.text for c in hyp[min(got):max(got) + 1]))
+        lo, hi, used = min(got), max(got), set(match.values())
+        while lo and lo - 1 not in used and hyp[lo - 1].word == hyp[lo].word: lo -= 1
+        while hi + 1 < len(hyp) and hi + 1 not in used and hyp[hi + 1].word == hyp[hi].word: hi += 1
+        out[w] = (verdict, "".join(c.text for c in hyp[lo:hi + 1]))
     return out

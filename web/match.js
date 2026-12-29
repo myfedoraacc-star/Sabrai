@@ -27,6 +27,8 @@ export class Heard {
 // ---- Harakat: the second model's characters, and the comparison from sabr/harakat.py.
 export const CHARS = ' ءأؤإئابةتثجحخدذرزسشصضطظعغـفقكلمنهوىي\u064B\u064C\u064D\u064E\u064F\u0650\u0651\u0652\u0653\u0654\u0670\u0671\u06DC\u06DF\u06E0\u06E2\u06E3\u06E5\u06E6\u06E7\u06E8\u06EA\u06EB\u06EC\u06ED';
 const VOWELS = '\u064E\u064F\u0650\u064B\u064C\u064D', SHADDA = '\u0651';
+// The letters that hold each short vowel long; \u06E5 and \u06E6 are the small waw and yaa.
+const MADD = { '\u064E': 'اى', '\u064F': 'و\u06E5', '\u0650': 'يى\u06E6' };
 
 /** [[character, certainty]] -> letters with their marks attached. */
 function clusters(chars, word) {
@@ -40,9 +42,19 @@ function clusters(chars, word) {
 const vowel = c => [...c.marks].find(([m]) => VOWELS.includes(m)) || [null, 0];
 const text = c => c.letter + [...c.marks.keys()].join('');
 
+/** How sure it is that the vowel on seq[k] is long (dagger alif, or a long-vowel letter after it); 0 if short. */
+function held(seq, k) {
+  const c = seq[k];
+  if (c.marks.has('\u0670')) return c.marks.get('\u0670');
+  const [v] = vowel(c), n = seq[k + 1];
+  return v && MADD[v] && n && MADD[v].includes(n.letter) && !vowel(n)[0] && !n.marks.has(SHADDA) && !n.marks.has('\u0652') ? n.sure : 0;
+}
+
 /** Check harakat of the words `shown` against what was heard. Map of word number -> [verdict, what was heard]. */
 export function compare(heard, shown) {
-  const ref = shown.flatMap((t, w) => clusters([...t].map(c => [c, 1]), w)), hyp = clusters(heard), out = new Map();
+  const ref = shown.flatMap((t, w) => clusters([...t].map(c => [c, 1]), w)), out = new Map(), spoken = [[]];
+  for (const [c, p] of heard) c === ' ' ? spoken.push([]) : spoken.at(-1).push([c, p]);
+  const hyp = spoken.flatMap((chars, n) => clusters(chars, n));
   if (!ref.length || !hyp.length) return out;
   const a = ref.map(c => letters(c.letter) || 'ـ').join(''), b = hyp.map(c => letters(c.letter) || 'ـ').join('');
   const rows = table(a, b, Array(b.length + 1).fill(0));
@@ -75,12 +87,20 @@ export function compare(heard, shown) {
       if (v && u && v !== u) {
         if (p >= 0.85) verdict = 'vowel';
         else if (verdict !== 'vowel') verdict = 'unsure';
-      } else if (k !== at[0] && have.marks.has(SHADDA) && !want.marks.has(SHADDA) && have.marks.get(SHADDA) >= 0.9 && verdict !== 'vowel')
+      } else if (verdict !== 'vowel' && !held(ref, k) !== !held(hyp, match.get(k))) {
+        // sure of the long letter if one was heard, else of the short vowel that was heard in its place
+        if ((held(hyp, match.get(k)) || p) >= 0.85) verdict = 'length';
+        else if (verdict === 'same') verdict = 'unsure';
+      } else if (k !== at[0] && have.marks.has(SHADDA) && !want.marks.has(SHADDA) && have.marks.get(SHADDA) >= 0.9 && verdict !== 'vowel' && verdict !== 'length')
         verdict = 'unsure';       // a shadda on a word's first letter comes from joining it to the word before
     }
     if (verdict === 'same' && missing.has(w)) verdict = null;
     if (verdict === 'same' && [...extra].some(([x, word]) => word === w && lo < x && x < hi && hyp[x].sure >= 0.9)) verdict = 'unsure';
-    out.set(w, [verdict, hyp.slice(lo, hi + 1).map(text).join('')]);
+    let from = lo, to = hi;
+    const used = new Set(match.values());
+    while (from && !used.has(from - 1) && hyp[from - 1].word === hyp[from].word) from--;
+    while (to + 1 < hyp.length && !used.has(to + 1) && hyp[to + 1].word === hyp[to].word) to++;
+    out.set(w, [verdict, hyp.slice(from, to + 1).map(text).join('')]);
   }
   return out;
 }
@@ -172,6 +192,7 @@ export class Session {
     this.start = this.pos = this.ayah.indexOf(ayah);
     this.state = new Map(); this.said = new Map(); this.slips = new Set(); this.live = new Map(); this.lastSlip = null;
     this.last = last; this.vowels = new Set(); this.heardAt = null;
+    this.lengths = new Set(); this.stray = null;
     this.openings = surah === 1 && ayah === 1 ? OPENINGS.slice(0, 1) : OPENINGS;
   }
   get done() { return this.pos >= this.words.length; }
@@ -194,12 +215,14 @@ export class Session {
   }
   /** After a pause: judge every word. Returns false if what was heard is not this passage. */
   commit(text, cut = false) {
-    this.live = new Map(); this.heardAt = null;
+    this.live = new Map(); this.heardAt = null; this.stray = null;
     const [heard, hit] = this.#align(text);
     if (!heard.text) return true;
     if (!hit) {
       const sure = [...heard.sure].sort((a, b) => a - b)[heard.sure.length >> 1];
-      if (heard.text.length >= 4 && sure >= 0.6 && !this.done) this.#slip(this.pos, WRONG, heard.part(0, Math.min(heard.text.length, 40)));
+      if (heard.text.length >= 4 && sure >= 0.6 && !this.done) {
+        this.#slip(this.pos, WRONG, heard.part(0, Math.min(heard.text.length, 40))); this.stray = this.pos;
+      }
       return false;
     }
     let { first, last, slips } = hit;
@@ -215,11 +238,12 @@ export class Session {
     for (const [k, [verdict, said]] of results) {
       const w = first + k, state = this.state.get(w);
       if (!state || state === PEEK) continue;
-      if (verdict === 'vowel' && state !== WRONG) { this.#slip(w, WRONG, said); this.vowels.add(w); }
-      else if (verdict === 'unsure' && state === OK && !this.slips.has(w)) this.#slip(w, NEAR, said);
+      if (verdict === 'vowel' || verdict === 'length') {
+        this.#slip(w, WRONG, said); this.vowels.add(w); verdict === 'length' ? this.lengths.add(w) : this.lengths.delete(w);
+      } else if (verdict === 'unsure' && state === OK && !this.slips.has(w)) this.#slip(w, NEAR, said);
       else if (state !== OK && verdict === 'same') {       // two listeners disagree: mark to check, do not accuse
         this.state.set(w, NEAR); this.said.set(w, said); this.slips.delete(w);
-      } else if (state !== OK && said && letters(said) === letters(this.said.get(w))) this.said.set(w, said);
+      } else if (state !== OK && said && this.said.get(w)) this.said.set(w, said);       // keep "skipped" as skipped
     }
   }
   #mark(w, state, said) {
@@ -236,7 +260,7 @@ export class Session {
     const here = this.ayah[Math.min(this.pos, this.ayah.length - 1)];
     const target = Math.min(Math.max(here + step, this.ayah[this.start]), this.ayah.at(-1));
     this.pos = this.ayah.indexOf(target); this.live = new Map(); this.lastSlip = null;
-    for (const w of [...this.state.keys()]) if (w >= this.pos) { this.state.delete(w); this.slips.delete(w); this.vowels.delete(w); this.said.delete(w); }
+    for (const w of [...this.state.keys()]) if (w >= this.pos) { this.state.delete(w); this.slips.delete(w); this.vowels.delete(w); this.lengths.delete(w); this.said.delete(w); }
   }
   summary() {
     const slipped = new Map();

@@ -38,6 +38,10 @@ for _ in range(1500):
     r = check(hear(said), ws); tried += 1
     caught += r[w][0] == "vowel" and all(v == "same" for k, (v, _) in r.items() if k != w)
 print(f"harakat: {caught} of {tried} changed vowels caught"); assert caught >= 0.99 * tried
+# A long vowel cut short, or a short one drawn out, is a length mistake; the whole spoken word is reported.
+r = check(hear("مَلِكِ يَوْمِ ٱلدِّينِ".split()), shown(1, 4)); assert r[0] == ("length", "مَلِكِ"), r
+r = check(hear("قُلْ هُوَ ٱللَّاهُ أَحَدٌ".split()), shown(112, 1)); assert r[2] == ("length", "ٱللَّاهُ"), r
+s = Session(Q, 1, 4); s.commit("ملك يوم الدين"); s.refine(s.start, {0: ("length", "مَلِكِ")}); assert s.lengths == {s.start} and s.state[s.start] == WRONG
 # When unsure of the vowel it only marks the word; openings before the ayah do not confuse it.
 said = "قُلْ هُوِ ٱللَّهُ أَحَدٌ".split(); r = check(hear(said, 0.7), shown(112, 1)); assert r[1][0] == "unsure"
 r = check(hear("بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ".split() + said), shown(112, 1)); assert [v for v, _ in r.values()] == ["same", "vowel", "same", "same"]

@@ -157,6 +157,7 @@ class Session:
         self.start = self.pos = self.ayah.index(ayah)
         self.state, self.said, self.slips, self.live, self.last_slip = {}, {}, set(), {}, None
         self.vowels, self.clips, self.heard_at = set(), {}, None      # harakat slips, recordings, words of the last phrase
+        self.lengths, self.stray = set(), None                       # length slips; word blamed for speech that fit nowhere
         self.from_memory, self.first = True, self.ayah.index(cue) if cue else self.start
         self.openings = OPENINGS[:1] if (surah, ayah) == (1, 1) else OPENINGS
 
@@ -182,12 +183,12 @@ class Session:
 
     def commit(self, heard, cut=False):
         """After a pause: judge every word. Returns False if what was heard is not this passage."""
-        self.live, self.heard_at = {}, None
+        self.live, self.heard_at, self.stray = {}, None, None
         heard, hit = self._align(heard)
         if not heard.text: return True
         if not hit:
             if len(heard.text) >= 4 and sorted(heard.sure)[len(heard.sure) // 2] >= 0.6 and not self.done:
-                self._slip(self.pos, WRONG, heard.part(0, min(len(heard.text), 40)))
+                self._slip(self.pos, WRONG, heard.part(0, min(len(heard.text), 40))); self.stray = self.pos
             return False
         first, last, slips = hit
         self.heard_at = None
@@ -213,13 +214,14 @@ class Session:
         for k, (verdict, said) in results.items():
             w = first + k; state = self.state.get(w)
             if state is None or state == PEEK: continue
-            if verdict == "vowel" and state != WRONG:
+            if verdict in ("vowel", "length"):
                 self._slip(w, WRONG, said); self.vowels.add(w)
+                (self.lengths.add if verdict == "length" else self.lengths.discard)(w)
             elif verdict == "unsure" and state == OK and w not in self.slips: self._slip(w, NEAR, said)
             elif state in (WRONG, NEAR) and verdict == "same":
                 # Two listeners disagree: do not accuse, but leave it marked to check.
                 self.state[w], self.said[w] = NEAR, said; self.slips.discard(w)
-            elif state in (WRONG, NEAR) and said and letters(said) == letters(self.said[w]): self.said[w] = said
+            elif state in (WRONG, NEAR) and said and self.said[w]: self.said[w] = said     # keep "skipped" as skipped
 
     def peek(self):
         if not self.done:
@@ -231,7 +233,7 @@ class Session:
         target = min(max(here + step, self.ayah[self.start]), self.ayah[-1])
         self.pos, self.live = self.ayah.index(target), {}
         for w in [w for w in self.state if w >= self.pos]:
-            del self.state[w]; self.slips.discard(w); self.vowels.discard(w); self.said.pop(w, None)
+            del self.state[w]; self.slips.discard(w); self.vowels.discard(w); self.lengths.discard(w); self.said.pop(w, None)
         self.last_slip = None
 
     def summary(self):
@@ -463,7 +465,7 @@ class Progress:
         for w, kind, said in session.mistakes():
             if kind == NEAR: continue
             d["log"].append({"day": today, "ref": f"{session.surah}:{session.ayah[w]}", "word": session.shown[w], "said": said,
-                             "kind": "vowel" if w in session.vowels else "peek" if kind == PEEK else "skip" if not said else "word",
+                             "kind": "length" if w in session.lengths else "vowel" if w in session.vowels else "peek" if kind == PEEK else "skip" if not said else "word",
                              "clip": session.clips.get(w)})
         del d["log"][:-1000]
         d["days"][today] = d["days"].get(today, 0) + judged
@@ -572,7 +574,7 @@ class Page:
         label(f"{s.surah}:{s.ayah[w]}", GOLD)
         if kind == PEEK: label("You peeked at")
         elif said:
-            label("Unclear, heard" if kind == NEAR else "Wrong harakat, you said" if w in s.vowels else "You said")
+            label("Unclear, heard" if kind == NEAR else "Wrong length, you said" if w in s.lengths else "Wrong harakat, you said" if w in s.vowels else "You said")
             arabic(said, AMBER if kind == NEAR else RED); label("should be")
         else: label("You skipped", RED)
         arabic(s.shown[w], INK)
@@ -705,7 +707,7 @@ class App:
     def history(self):
         log = self.progress.data["log"]
         often = collections.Counter((x["ref"], x["word"]) for x in log)
-        kinds = {"vowel": "wrong harakat", "peek": "peeked", "skip": "skipped", "word": "wrong word"}
+        kinds = {"vowel": "wrong harakat", "length": "wrong vowel length", "peek": "peeked", "skip": "skipped", "word": "wrong word"}
         def row(x):
             def go():
                 if x.get("clip") and (self.clips.folder / x["clip"]).exists(): self.play_clip(x["clip"])
@@ -839,7 +841,7 @@ class App:
             before = {w: s.state.get(w) for w in s.said}
             self.note = "" if s.commit(heard, cut) else self.elsewhere(heard)
             fresh = {w for w in s.said if s.state.get(w) in (WRONG, NEAR) and before.get(w) != s.state.get(w)}
-            self.checks.put((s, s.heard_at, fresh, audio)); self.pending += 1
+            self.checks.put((s, s.heard_at, s.stray, fresh, audio)); self.pending += 1
             if s.done: self.stop_and_finish()
         def live(heard):
             if s is not self.session or not self.listener: return
@@ -850,15 +852,17 @@ class App:
     def _check(self):
         """Background: re-check each phrase's harakat and keep a recording of its mistakes."""
         while True:
-            s, span, fresh, audio = self.checks.get()
-            results, problem = {}, ""
+            s, span, stray, fresh, audio = self.checks.get()
+            results, text, problem = {}, "", ""
             try:
                 if self.checker and span: results = harakat.compare(self.checker(audio), s.shown[span[0]:span[1] + 1], letters, distance)
+                elif self.checker and stray is not None: text = "".join(c for c, _ in self.checker(audio))[:80]
             except Exception as e: problem = f"Harakat check failed: {e}"
             with self.lock:
                 try:
                     had = set(s.slips)
                     if results: s.refine(span[0], results)
+                    if text and s.said.get(stray): s.said[stray] = text
                     bad = (fresh | (s.slips - had)) & s.slips
                     if bad:
                         clip = self.clips.save(audio)

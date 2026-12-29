@@ -97,17 +97,22 @@ function loadHarakat(saved = false) {
 $('get-harakat').onclick = () => { $('harakat-text').textContent = 'Downloading the harakat model (174 MB). Keep the app open.'; loadHarakat(); };
 /** Queue the harakat check of one judged phrase; the result updates the page or summary when it arrives. */
 function checkHarakat(s, audio) {
-  if (!s.heardAt) return;
+  const stray = s.heardAt ? null : s.stray;
+  if (!s.heardAt && stray == null) return;
   // A saved model still opening takes the phrase too and answers when ready; a first download is too long to wait for.
   if (!checker || !(checkerReady || checkerSaved)) { s.unheard = true; return; }
-  const [first, last] = s.heardAt, id = nextId++;
+  const [first, last] = s.heardAt || [], id = nextId++;
   unchecked.set(s, (unchecked.get(s) || 0) + 1);
   const heard = new Promise((done, fail) => {
     checking.set(id, d => d.error ? fail(new Error(d.error)) : done(d.chars));
     checker.postMessage({ id, audio }, [audio.buffer]);
   });
   checks = checks.then(() => heard)
-    .then(chars => { s.refine(first, compare(chars, s.shown.slice(first, last + 1))); if (s === session) paint(); })
+    .then(chars => {
+      if (stray == null) s.refine(first, compare(chars, s.shown.slice(first, last + 1)));
+      else if (s.said.get(stray)) s.said.set(stray, chars.map(c => c[0]).join('').slice(0, 80) || s.said.get(stray));
+      if (s === session) paint();
+    })
     .catch(e => { s.unheard = true; note(`Harakat check failed: ${e.message}`); })
     .finally(() => unchecked.set(s, unchecked.get(s) - 1));
 }
@@ -245,7 +250,7 @@ function startReciting() {
     if (s !== session) return;
     asked = null;
     const fits = s.commit(t, cut);
-    if (fits) checkHarakat(s, audio);
+    checkHarakat(s, audio);
     if (!mine()) return;
     note(fits ? '' : elsewhere(t)); paint();
     if (s.done) finish();
@@ -265,7 +270,7 @@ function explain(el, w, kind) {
   el.replaceChildren(); el.dataset.kind = kind;
   add(`${session.surah}:${session.ayah[w]}`);
   if (kind === PEEK) add('You peeked at');
-  else if (said) { add(kind === NEAR ? 'Unclear, heard' : session.vowels.has(w) ? 'Wrong harakat, you said' : 'You said'); add(said, 'said'); add('should be'); }
+  else if (said) { add(kind === NEAR ? 'Unclear, heard' : session.lengths.has(w) ? 'Wrong length, you said' : session.vowels.has(w) ? 'Wrong harakat, you said' : 'You said'); add(said, 'said'); add('should be'); }
   else add('You skipped');
   add(session.shown[w], 'right');
   return el;
